@@ -1,0 +1,18 @@
+const dotenv = require('dotenv');
+
+dotenv.config();
+
+const required = ['MONGO_URI', 'JWT_SECRET'];
+const missing = required.filter((key) => !process.env[key]);
+if (missing.length > 0) {
+    console.error(`Missing required environment variables: ${missing.join(', ')}. See .env.example.`);
+    process.exit(1);
+}
+
+module.exports = {
+    MONGO_URI: process.env.MONGO_URI,
+    JWT_SECRET: process.env.JWT_SECRET,
+    JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
+    PORT: process.env.PORT || 5000,
+    COMPILER_SERVICE_URL: process.env.COMPILER_SERVICE_URL || 'http://localhost:5001/run',
+};

@@ -3,12 +3,14 @@ const mongoose = require('mongoose');
 const TestCaseSchema = new mongoose.Schema({
   problem: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'problem', // This links it to the Problem model
+    ref: 'Problem', // Must match the name the Problem model is registered under
     required: true,
+    index: true,
   },
+  // Input may legitimately be empty (e.g. a problem that reads nothing from stdin).
   input: {
     type: String,
-    required: true,
+    default: '',
   },
   expectedOutput: {
     type: String,
