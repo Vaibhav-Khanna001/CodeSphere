@@ -1,43 +1,20 @@
-const { exec } = require("child_process");
-const fs = require("fs");
-const path = require("path");
+const path = require('path');
+const { runProcess } = require('./runProcess');
 
-const outputPath = path.join(__dirname, "outputs");
+const COMPILE_TIMEOUT_MS = 20000;
 
-if (!fs.existsSync(outputPath)) {
-    fs.mkdirSync(outputPath, { recursive: true });
-}
+// The source is saved as Main.java in its own job directory, so `public class Main`
+// compiles and concurrent submissions never overwrite each other's Main.class.
+const executeJava = async (jobDir, input) => {
+    const sourcePath = path.join(jobDir, 'Main.java');
 
-const executeJava = (filepath, input) => {
-    const jobId = path.basename(filepath).split(".")[0];
-    const classPath = path.join(outputPath, jobId);
+    try {
+        await runProcess('javac', ['-d', jobDir, sourcePath], { timeoutMs: COMPILE_TIMEOUT_MS });
+    } catch (stderr) {
+        throw `Compilation Error:\n${String(stderr).split(jobDir + path.sep).join("")}`;
+    }
 
-    return new Promise((resolve, reject) => {
-        // First, compile the Java file
-        exec(`javac -d "${outputPath}" "${filepath}"`, (error, stdout, stderr) => {
-            if (error) {
-                return reject({ error, stderr });
-            }
-            if (stderr) {
-                console.log(`Compilation warnings for ${jobId}:`, stderr);
-            }
-
-            // If compilation is successful, run the compiled .class file
-            const javaProcess = exec(`java -cp "${outputPath}" Main`, (runError, runStdout, runStderr) => {
-                if (runError) {
-                    return reject({ error: runError, stderr: runStderr });
-                }
-                if (runStderr) {
-                   return reject(runStderr);
-                }
-                resolve(runStdout);
-            });
-
-            // Provide input to the running Java program
-            javaProcess.stdin.write(input || '');
-            javaProcess.stdin.end();
-        });
-    });
+    return runProcess('java', ['-cp', jobDir, 'Main'], { input, cwd: jobDir });
 };
 
-module.exports = { executeJava };
+module.exports = { executeJava, sourceFile: 'Main.java' };
