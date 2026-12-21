@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../api';
 import { Link } from 'react-router-dom'; // Import Link
 
 const ProblemListPage = () => {
@@ -8,7 +8,7 @@ const ProblemListPage = () => {
   useEffect(() => {
     const fetchProblems = async () => {
       try {
-        const res = await axios.get('http://localhost:5000/api/problems');
+        const res = await api.get('/problems');
         setProblems(res.data);
       } catch (err) {
         console.error('Failed to fetch problems:', err);

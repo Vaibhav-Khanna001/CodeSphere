@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import axios from 'axios';
+import api, { getErrorMessage } from '../api';
 
 // --- Sign In Form ---
 const SignInForm = ({ toggleMode }) => {
@@ -9,12 +9,12 @@ const SignInForm = ({ toggleMode }) => {
   const handleSubmit = async (event) => {
     event.preventDefault();
     try {
-      const response = await axios.post('http://localhost:5000/api/auth/login', { email, password });
+      const response = await api.post('/auth/login', { email, password });
       localStorage.setItem('token', response.data.token);
       alert('Login successful!');
       window.location.reload();
     } catch (error) {
-      alert('Login failed: ' + (error.response ? error.response.data.msg : 'Server error'));
+      alert('Login failed: ' + getErrorMessage(error));
     }
   };
 
@@ -49,11 +49,11 @@ const SignUpForm = ({ toggleMode }) => {
   const handleSubmit = async (event) => {
     event.preventDefault();
     try {
-      await axios.post('http://localhost:5000/api/auth/register', { name, email, password });
+      await api.post('/auth/register', { name, email, password });
       alert('Registration successful! Please sign in.');
       window.location.reload();
     } catch (error) {
-      alert('Registration failed: ' + (error.response ? error.response.data.msg : 'Server error'));
+      alert('Registration failed: ' + getErrorMessage(error));
     }
   };
 
@@ -71,7 +71,7 @@ const SignUpForm = ({ toggleMode }) => {
         </div>
         <div className="mb-6">
           <label className="block text-gray-700 text-sm font-bold mb-2" htmlFor="signup-password">Password</label>
-          <input className="shadow-inner appearance-none border rounded-lg w-full py-3 px-4 text-gray-700" id="signup-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <input className="shadow-inner appearance-none border rounded-lg w-full py-3 px-4 text-gray-700" id="signup-password" type="password" minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} required />
         </div>
         <button type="submit" className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg w-full">Sign Up</button>
         <p className="text-center text-gray-600 mt-6">

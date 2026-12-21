@@ -1,12 +1,22 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import axios from 'axios';
+import api, { getErrorMessage } from '../api';
+
+const boilerplates = {
+    cpp: `#include <iostream>\n#include <string>\n#include <vector>\n\nint main() {\n    // Your C++ code here\n    std::cout << "Hello World";\n    return 0;\n}`,
+    py: `# Your Python code here\ndef solve():\n    # Read input if necessary\n    # For example: line = input()\n    print("Hello World")\n\nsolve()`,
+    java: `class Main {\n    public static void main(String[] args) {\n        // Your Java code here\n        System.out.println("Hello World");\n    }\n}`
+};
+
+// Same comparison rules as the server's judge: ignore CRLF and trailing whitespace.
+const normalizeOutput = (text = '') =>
+    String(text).replace(/\r\n/g, '\n').split('\n').map((line) => line.trimEnd()).join('\n').trim();
 
 const ProblemPage = () => {
     const { id } = useParams();
     const [problem, setProblem] = useState(null);
     const [displayedTestCases, setDisplayedTestCases] = useState([]);
-    const [code, setCode] = useState('');
+    const [code, setCode] = useState(boilerplates.cpp);
     const [customInput, setCustomInput] = useState('');
     const [language, setLanguage] = useState('cpp');
     const [runResults, setRunResults] = useState({});
@@ -19,12 +29,7 @@ const ProblemPage = () => {
     const isResizing = useRef(false);
     const resizableContainerRef = useRef(null);
 
-    const boilerplates = {
-        cpp: `#include <iostream>\n#include <string>\n#include <vector>\n\nint main() {\n    // Your C++ code here\n    std::cout << "Hello World";\n    return 0;\n}`,
-        py: `# Your Python code here\ndef solve():\n    # Read input if necessary\n    # For example: line = input()\n    print("Hello World")\n\nsolve()`,
-        java: `class Main {\n    public static void main(String[] args) {\n        // Your Java code here\n        System.out.println("Hello World");\n    }\n}`
-    };
-
+    // Reset the editor to the language's template whenever the language changes.
     useEffect(() => {
         setCode(boilerplates[language]);
     }, [language]);
@@ -32,7 +37,7 @@ const ProblemPage = () => {
     useEffect(() => {
         const fetchProblem = async () => {
             try {
-                const res = await axios.get(`http://localhost:5000/api/problems/${id}`);
+                const res = await api.get(`/problems/${id}`);
                 setProblem(res.data.problem);
                 setDisplayedTestCases(res.data.testCases);
             } catch (err) {
@@ -51,14 +56,10 @@ const ProblemPage = () => {
         setIsIncludingCustomCase(true);
 
         try {
-            const api = axios.create({
-                headers: { 'x-auth-token': localStorage.getItem('token') },
-            });
-            // --- FIX: Added the 'language' to the request payload ---
-            const response = await api.post(`http://localhost:5000/api/run/solution`, {
+            const response = await api.post('/run/solution', {
                 problemId: id,
                 input: customInput,
-                language: language, // This was the missing piece
+                language,
             });
 
             const newCustomCase = {
@@ -67,11 +68,11 @@ const ProblemPage = () => {
                 expectedOutput: response.data.output,
                 isCustom: true
             };
-            setDisplayedTestCases([...displayedTestCases, newCustomCase]);
+            setDisplayedTestCases((prev) => [...prev, newCustomCase]);
             setCustomInput('');
         } catch (err) {
             console.error("Failed to generate expected output:", err);
-            alert('Could not generate the expected output for your custom input. Please try again.');
+            alert('Could not generate the expected output for your custom input: ' + getErrorMessage(err));
         } finally {
             setIsIncludingCustomCase(false);
         }
@@ -82,21 +83,16 @@ const ProblemPage = () => {
         setRunResults({});
         const newResults = {};
 
-        const api = axios.create({
-            headers: { 'x-auth-token': localStorage.getItem('token') },
-        });
-
         for (const tc of displayedTestCases) {
             try {
-                const response = await api.post('http://localhost:5000/api/run', {
+                const response = await api.post('/run', {
                     language,
                     code,
                     input: tc.input,
                 });
                 newResults[tc._id] = { success: true, output: response.data.output };
             } catch (error) {
-                const errorMsg = error.response ? error.response.data.error : "Network Error";
-                newResults[tc._id] = { success: false, output: errorMsg };
+                newResults[tc._id] = { success: false, output: getErrorMessage(error, 'Execution failed') };
             }
         }
         setRunResults(newResults);
@@ -107,10 +103,7 @@ const ProblemPage = () => {
         setIsSubmitting(true);
         setSubmissionResult(null);
         try {
-            const api = axios.create({
-                headers: { 'x-auth-token': localStorage.getItem('token') },
-            });
-            const response = await api.post('http://localhost:5000/api/submit', {
+            const response = await api.post('/submit', {
                 language,
                 code,
                 problemId: id,
@@ -118,15 +111,14 @@ const ProblemPage = () => {
             setSubmissionResult(response.data);
             setIsModalOpen(true);
         } catch (error) {
-            const errorMsg = error.response ? error.response.data.message : "Network Error";
-            setSubmissionResult({ verdict: 'Error', message: errorMsg });
+            setSubmissionResult({ verdict: 'Error', message: getErrorMessage(error) });
             setIsModalOpen(true);
         } finally {
             setIsSubmitting(false);
         }
     };
 
-    const handleMouseDown = (e) => {
+    const handleMouseDown = () => {
         isResizing.current = true;
         window.addEventListener('mousemove', handleMouseMove);
         window.addEventListener('mouseup', handleMouseUp);
@@ -204,7 +196,7 @@ const ProblemPage = () => {
                         <div className="space-y-4 mb-4">
                             {displayedTestCases.map((tc, index) => {
                                 const result = runResults[tc._id];
-                                const isCorrect = result && result.success && result.output.trim() === tc.expectedOutput.trim();
+                                const isCorrect = result && result.success && normalizeOutput(result.output) === normalizeOutput(tc.expectedOutput);
                                 
                                 return (
                                     <div key={tc._id} className={`border rounded-lg p-3 ${tc.isCustom ? 'border-blue-300 bg-blue-50' : 'bg-gray-50'}`}>

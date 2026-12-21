@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import axios from 'axios';
+import api, { getErrorMessage } from '../api';
 
 const EditProblemPage = () => {
     const { id } = useParams();
@@ -21,12 +21,12 @@ const EditProblemPage = () => {
     useEffect(() => {
         const fetchProblem = async () => {
             try {
-                // Note: Using a general, non-authenticated endpoint to fetch problem details
-                const res = await axios.get(`http://localhost:5000/api/problems/${id}`);
-                // Ensure solutionCode is an object, even if it's missing from the DB
+                // Admin-only endpoint: the public one does not include reference solutions.
+                const res = await api.get(`/problems/${id}/admin`);
+                // Ensure every solutionCode field is a string, even if it's missing from the DB
                 const fetchedProblem = {
-                    ...res.data.problem,
-                    solutionCode: res.data.problem.solutionCode || { cpp: '', py: '', java: '' }
+                    ...res.data,
+                    solutionCode: { cpp: '', py: '', java: '', ...(res.data.solutionCode || {}) }
                 };
                 setProblem(fetchedProblem);
                 setLoading(false);
@@ -62,16 +62,13 @@ const EditProblemPage = () => {
         e.preventDefault();
         setSaving(true);
         try {
-            // Use an authenticated API instance for the update operation
-            const api = axios.create({
-                headers: { 'x-auth-token': localStorage.getItem('token') },
-            });
-            await api.put(`http://localhost:5000/api/problems/${id}`, problem);
+            const { name, statement, difficulty, solutionCode } = problem;
+            await api.put(`/problems/${id}`, { name, statement, difficulty, solutionCode });
             alert('Problem updated successfully!');
             navigate(`/admin`); // Redirect to the admin dashboard after update
         } catch (err) {
             console.error('Failed to update problem:', err);
-            alert('Error updating problem. Check console for details.');
+            alert('Error updating problem: ' + getErrorMessage(err));
         } finally {
             setSaving(false);
         }
