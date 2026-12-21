@@ -6,7 +6,7 @@ A full-stack online judge platform where users can solve coding problems, submit
 
 ## 🚀 Live Demo
 
-> Coming Soon / [Add your deployed URL here]
+> Coming Soon 
 
 ---
 
