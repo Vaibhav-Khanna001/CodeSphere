@@ -1,0 +1,10 @@
+node_modules
+.env
+.env.*
+npm-debug.log
+Dockerfile
+.dockerignore
+outputs
+codes
+jobs
+dist

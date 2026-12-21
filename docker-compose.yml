@@ -1,6 +1,3 @@
-# Specifies the version of the Docker Compose file format. Version 3 is the modern standard.
-version: '3.8'
-
 # This is the main section where we define all the parts (services) of our application.
 services:
 
@@ -13,11 +10,10 @@ services:
     # Maps port 5000 on your computer to port 5000 in the container.
     ports:
       - "5000:5000"
-    # Environment variables are now read from the .env file in your project's root directory.
-    # This keeps your secrets secure and out of your main configuration.
+    # MONGO_URI and JWT_SECRET are read from the .env file in the project root (see .env.example).
     environment:
-      - MONGO_URI=${MONGO_URI}
-      - JWT_SECRET=${JWT_SECRET}
+      - MONGO_URI=${MONGO_URI:?Set MONGO_URI in .env}
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in .env}
       - COMPILER_SERVICE_URL=http://compiler:5001/run
     # This ensures the compiler service is started before the backend starts.
     depends_on:
@@ -25,8 +21,12 @@ services:
 
   # 2. The Frontend Service
   frontend:
-    # Builds the image from the 'client' directory.
-    build: ./client
+    # Builds the image from the 'client' directory. VITE_API_URL is baked in at build time
+    # and must be reachable from the user's browser, not from inside Docker.
+    build:
+      context: ./client
+      args:
+        - VITE_API_URL=${VITE_API_URL:-http://localhost:5000}
     container_name: online-judge-frontend
     # Maps port 5173 on your computer to port 80 in the container (where Nginx is running).
     ports:

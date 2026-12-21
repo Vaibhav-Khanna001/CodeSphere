@@ -14,6 +14,10 @@ RUN npm install
 # Copy the rest of the application source code
 COPY . .
 
+# Backend URL used by the browser; passed in from docker-compose.yml.
+ARG VITE_API_URL=http://localhost:5000
+ENV VITE_API_URL=$VITE_API_URL
+
 # Build the application for production
 # This creates an optimized 'dist' folder with our static files.
 RUN npm run build
