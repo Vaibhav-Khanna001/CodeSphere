@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api, { getErrorMessage } from '../api';
+import { useToast } from '../toastContext';
+import Layout from './Layout';
 import ManageTestCasesModal from './ManageTestCasesModal';
+import { Button, Card, Input, Textarea, Select, DifficultyBadge, Skeleton, EmptyState } from '../ui';
 
-// --- Admin Dashboard Component ---
 const emptyProblem = () => ({
   name: '',
   statement: '',
@@ -11,17 +13,21 @@ const emptyProblem = () => ({
   solutionCode: { cpp: '', py: '', java: '' },
 });
 
+const SOLUTION_FIELDS = [
+  ['cpp', 'C++ solution'],
+  ['py', 'Python solution'],
+  ['java', 'Java solution'],
+];
+
 const AdminDashboard = () => {
   const [problems, setProblems] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [formData, setFormData] = useState(emptyProblem);
-  
+  const [formOpen, setFormOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedProblemId, setSelectedProblemId] = useState(null);
-
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    window.location.reload();
-  };
+  const toast = useToast();
 
   useEffect(() => {
     const fetchProblems = async () => {
@@ -30,140 +36,154 @@ const AdminDashboard = () => {
         setProblems(res.data);
       } catch (err) {
         // 401s are handled globally by the API client, which signs the user out.
-        console.error('Failed to fetch problems:', err);
+        toast.error(getErrorMessage(err, 'Failed to load problems'));
+      } finally {
+        setLoading(false);
       }
     };
     fetchProblems();
-  }, []);
+  }, [toast]);
 
-  const onChange = e => setFormData({ ...formData, [e.target.name]: e.target.value });
+  const onChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
 
-  const handleSolutionCodeChange = e => {
+  const handleSolutionCodeChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({
-        ...prev,
-        solutionCode: {
-            ...prev.solutionCode,
-            [name]: value
-        }
-    }));
+    setFormData((prev) => ({ ...prev, solutionCode: { ...prev.solutionCode, [name]: value } }));
   };
 
-  const onSubmit = async e => {
+  const onSubmit = async (e) => {
     e.preventDefault();
+    setSaving(true);
     try {
       const res = await api.post('/problems', formData);
       setProblems((prev) => [res.data, ...prev]);
       // Only clear the form once the problem is saved, so a failed request keeps the admin's input.
       setFormData(emptyProblem());
-      alert('Problem created successfully!');
+      setFormOpen(false);
+      toast.success('Problem created.');
     } catch (err) {
-      console.error(err);
-      alert('Failed to create problem: ' + getErrorMessage(err));
+      toast.error('Failed to create problem: ' + getErrorMessage(err));
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleDelete = async (id) => {
-    if (window.confirm('Are you sure you want to delete this problem?')) {
-      try {
-        await api.delete(`/problems/${id}`);
-        setProblems((prev) => prev.filter(p => p._id !== id));
-        alert('Problem deleted successfully!');
-      } catch (err) {
-        console.error(err);
-        alert('Failed to delete problem: ' + getErrorMessage(err));
-      }
+  const handleDelete = async (problem) => {
+    if (!window.confirm(`Delete "${problem.name}"? This cannot be undone.`)) return;
+    try {
+      await api.delete(`/problems/${problem._id}`);
+      setProblems((prev) => prev.filter((p) => p._id !== problem._id));
+      toast.success('Problem deleted.');
+    } catch (err) {
+      toast.error('Failed to delete problem: ' + getErrorMessage(err));
     }
-  };
-
-  const openTestCasesModal = (problemId) => {
-    setSelectedProblemId(problemId);
-    setIsModalOpen(true);
-  };
-
-  const closeTestCasesModal = () => {
-    setIsModalOpen(false);
-    setSelectedProblemId(null);
   };
 
   return (
-    <>
-      <div className="container mx-auto p-4 md:p-8">
-        <div className="flex justify-between items-center mb-8">
-          <h1 className="text-3xl md:text-4xl font-bold">Admin Dashboard</h1>
-          <button onClick={handleLogout} className="bg-red-500 text-white px-4 py-2 rounded hover:bg-red-700 transition-colors">
-            Logout
-          </button>
+    <Layout>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Admin</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            {loading ? 'Loading…' : `${problems.length} problem${problems.length === 1 ? '' : 's'}`}
+          </p>
         </div>
-
-        <div className="bg-white p-6 rounded-lg shadow-lg mb-8">
-            <h2 className="text-2xl font-bold mb-4">Create New Problem</h2>
-            <form onSubmit={onSubmit}>
-                <div className="mb-4">
-                    <label className="block text-gray-700">Problem Name</label>
-                    <input type="text" name="name" value={formData.name} onChange={onChange} className="w-full p-2 border rounded mt-1" required />
-                </div>
-                <div className="mb-4">
-                    <label className="block text-gray-700">Problem Statement</label>
-                    <textarea name="statement" value={formData.statement} onChange={onChange} className="w-full p-2 border rounded mt-1" rows="4" required></textarea>
-                </div>
-                <div className="mb-4">
-                    <label className="block text-gray-700">Difficulty</label>
-                    <select name="difficulty" value={formData.difficulty} onChange={onChange} className="w-full p-2 border rounded mt-1">
-                        <option value="Easy">Easy</option>
-                        <option value="Medium">Medium</option>
-                        <option value="Hard">Hard</option>
-                    </select>
-                </div>
-
-                <div className="mb-4 p-4 border-t border-gray-200">
-                    <h3 className="text-lg font-semibold mb-2">Solution Code</h3>
-                    <div className="space-y-4">
-                        <div>
-                            <label className="block text-gray-700 text-sm font-bold">C++ Solution</label>
-                            <textarea name="cpp" value={formData.solutionCode.cpp} onChange={handleSolutionCodeChange} className="w-full p-2 border rounded mt-1 font-mono bg-gray-50" rows="6"></textarea>
-                        </div>
-                        <div>
-                            <label className="block text-gray-700 text-sm font-bold">Python Solution</label>
-                            <textarea name="py" value={formData.solutionCode.py} onChange={handleSolutionCodeChange} className="w-full p-2 border rounded mt-1 font-mono bg-gray-50" rows="6"></textarea>
-                        </div>
-                        <div>
-                            <label className="block text-gray-700 text-sm font-bold">Java Solution</label>
-                            <textarea name="java" value={formData.solutionCode.java} onChange={handleSolutionCodeChange} className="w-full p-2 border rounded mt-1 font-mono bg-gray-50" rows="6"></textarea>
-                        </div>
-                    </div>
-                </div>
-
-                <button type="submit" className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-700 transition-colors">
-                    Create Problem
-                </button>
-            </form>
-        </div>
-        
-        <div className="bg-white p-6 rounded-lg shadow-lg">
-          <h2 className="text-2xl font-bold mb-4">Existing Problems</h2>
-          <div className="space-y-4">
-            {problems.map(problem => (
-              <div key={problem._id} className="border-b pb-4 flex flex-col md:flex-row justify-between md:items-center">
-                <div>
-                  <h3 className="text-xl font-semibold">{problem.name} <span className={`text-xs font-medium align-middle ml-2 px-2.5 py-0.5 rounded-full ${problem.difficulty === 'Easy' ? 'bg-green-100 text-green-800' : problem.difficulty === 'Medium' ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800'}`}>{problem.difficulty}</span></h3>
-                  <p className="text-gray-600 mt-2">{problem.statement}</p>
-                </div>
-                <div className="mt-4 md:mt-0 md:ml-4 flex-shrink-0">
-                  <Link to={`/problems/${problem._id}/edit`} className="bg-yellow-400 text-white px-3 py-1 rounded mr-2 hover:bg-yellow-500 transition-colors text-sm">
-                    Edit
-                  </Link>
-                  <button onClick={() => openTestCasesModal(problem._id)} className="bg-indigo-500 text-white px-3 py-1 rounded mr-2 hover:bg-indigo-600 transition-colors text-sm">Test Cases</button>
-                  <button onClick={() => handleDelete(problem._id)} className="bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700 transition-colors text-sm">Delete</button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        <Button onClick={() => setFormOpen((open) => !open)} variant={formOpen ? 'secondary' : 'primary'}>
+          {formOpen ? 'Cancel' : '+ New problem'}
+        </Button>
       </div>
 
-      {isModalOpen && <ManageTestCasesModal problemId={selectedProblemId} onClose={closeTestCasesModal} />}
-    </>
+      {formOpen && (
+        <Card className="mb-6 animate-fade-in p-6">
+          <h2 className="mb-4 text-lg font-semibold">Create a problem</h2>
+          <form onSubmit={onSubmit} className="space-y-4">
+            <Input label="Name" id="name" name="name" value={formData.name} onChange={onChange} required />
+            <Textarea label="Statement" id="statement" name="statement" value={formData.statement} onChange={onChange} rows="6" required />
+            <Select label="Difficulty" id="difficulty" name="difficulty" value={formData.difficulty} onChange={onChange} className="sm:max-w-xs">
+              <option value="Easy">Easy</option>
+              <option value="Medium">Medium</option>
+              <option value="Hard">Hard</option>
+            </Select>
+
+            <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
+              <h3 className="mb-1 text-sm font-semibold">Reference solutions</h3>
+              <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+                Used to generate expected output for custom test cases. Never sent to users.
+              </p>
+              <div className="space-y-3">
+                {SOLUTION_FIELDS.map(([key, label]) => (
+                  <Textarea
+                    key={key}
+                    label={label}
+                    id={`solution-${key}`}
+                    name={key}
+                    value={formData.solutionCode[key]}
+                    onChange={handleSolutionCodeChange}
+                    rows="6"
+                    className="font-mono"
+                    spellCheck={false}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="flex gap-2">
+              <Button type="submit" loading={saving}>{saving ? 'Creating…' : 'Create problem'}</Button>
+              <Button type="button" variant="secondary" onClick={() => setFormOpen(false)}>Cancel</Button>
+            </div>
+          </form>
+        </Card>
+      )}
+
+      {loading ? (
+        <div className="space-y-3">
+          {[0, 1, 2].map((i) => (
+            <Card key={i} className="p-5">
+              <Skeleton className="h-5 w-56" />
+              <Skeleton className="mt-3 h-4 w-full max-w-xl" />
+            </Card>
+          ))}
+        </div>
+      ) : problems.length === 0 ? (
+        <Card>
+          <EmptyState
+            title="No problems yet"
+            description="Create your first problem to get started."
+            action={<Button size="sm" onClick={() => setFormOpen(true)}>+ New problem</Button>}
+          />
+        </Card>
+      ) : (
+        <div className="space-y-3">
+          {problems.map((problem) => (
+            <Card key={problem._id} className="flex flex-col gap-4 p-5 md:flex-row md:items-center">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h3 className="truncate text-base font-semibold">{problem.name}</h3>
+                  <DifficultyBadge difficulty={problem.difficulty} />
+                </div>
+                <p className="mt-1.5 line-clamp-2 text-sm text-slate-500 dark:text-slate-400">{problem.statement}</p>
+              </div>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <Link to={`/problems/${problem._id}/edit`}>
+                  <Button variant="secondary" size="sm">Edit</Button>
+                </Link>
+                <Button variant="secondary" size="sm" onClick={() => { setSelectedProblemId(problem._id); setIsModalOpen(true); }}>
+                  Test cases
+                </Button>
+                <Button variant="danger" size="sm" onClick={() => handleDelete(problem)}>Delete</Button>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {isModalOpen && (
+        <ManageTestCasesModal
+          problemId={selectedProblemId}
+          onClose={() => { setIsModalOpen(false); setSelectedProblemId(null); }}
+        />
+      )}
+    </Layout>
   );
 };
 

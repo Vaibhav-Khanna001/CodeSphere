@@ -1,102 +1,130 @@
 import React, { useState } from 'react';
 import api, { getErrorMessage } from '../api';
+import { useToast } from '../toastContext';
+import { Button, Input, Card, ThemeToggle } from '../ui';
 
-// --- Sign In Form ---
 const SignInForm = ({ toggleMode }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const toast = useToast();
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    setSubmitting(true);
     try {
       const response = await api.post('/auth/login', { email, password });
       localStorage.setItem('token', response.data.token);
-      alert('Login successful!');
-      window.location.reload();
+      // Reload so App re-reads the token and the role in one pass.
+      window.location.assign('/');
     } catch (error) {
-      alert('Login failed: ' + getErrorMessage(error));
+      toast.error(getErrorMessage(error, 'Login failed'));
+      setSubmitting(false);
     }
   };
 
   return (
-    <div>
-      <h2 className="text-3xl font-bold text-center text-gray-800 mb-2">Sign In</h2>
-      <form onSubmit={handleSubmit}>
-        <div className="mb-4">
-          <label className="block text-gray-700 text-sm font-bold mb-2" htmlFor="email">Email</label>
-          <input className="shadow-inner appearance-none border rounded-lg w-full py-3 px-4 text-gray-700" id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        </div>
-        <div className="mb-6">
-          <label className="block text-gray-700 text-sm font-bold mb-2" htmlFor="password">Password</label>
-          <input className="shadow-inner appearance-none border rounded-lg w-full py-3 px-4 text-gray-700" id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        </div>
-        <button type="submit" className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg w-full">Sign In</button>
-        <p className="text-center text-gray-600 mt-6">
-          Don't have an account?{' '}
-          <button type="button" onClick={toggleMode} className="font-bold text-blue-500 hover:text-blue-800">Sign Up</button>
-        </p>
+    <>
+      <div className="mb-6 text-center">
+        <h1 className="text-2xl font-bold tracking-tight">Welcome back</h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Sign in to continue solving.</p>
+      </div>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <Input label="Email" id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <Input label="Password" id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <Button type="submit" size="lg" loading={submitting} className="w-full">
+          {submitting ? 'Signing in…' : 'Sign in'}
+        </Button>
       </form>
-    </div>
+      <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
+        Don&apos;t have an account?{' '}
+        <button type="button" onClick={toggleMode} className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+          Sign up
+        </button>
+      </p>
+    </>
   );
 };
 
-// --- Sign Up Form ---
-const SignUpForm = ({ toggleMode }) => {
+const SignUpForm = ({ toggleMode, onRegistered }) => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const toast = useToast();
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    setSubmitting(true);
     try {
       await api.post('/auth/register', { name, email, password });
-      alert('Registration successful! Please sign in.');
-      window.location.reload();
+      // Switching mode rather than reloading keeps the confirmation on screen.
+      onRegistered();
+      toast.success('Account created. Please sign in.');
     } catch (error) {
-      alert('Registration failed: ' + getErrorMessage(error));
+      toast.error(getErrorMessage(error, 'Registration failed'));
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
-    <div>
-      <h2 className="text-3xl font-bold text-center text-gray-800 mb-2">Create Account</h2>
-      <form onSubmit={handleSubmit}>
-        <div className="mb-4">
-          <label className="block text-gray-700 text-sm font-bold mb-2" htmlFor="name">Full Name</label>
-          <input className="shadow-inner appearance-none border rounded-lg w-full py-3 px-4 text-gray-700" id="name" type="text" value={name} onChange={(e) => setName(e.target.value)} required />
-        </div>
-        <div className="mb-4">
-          <label className="block text-gray-700 text-sm font-bold mb-2" htmlFor="signup-email">Email</label>
-          <input className="shadow-inner appearance-none border rounded-lg w-full py-3 px-4 text-gray-700" id="signup-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        </div>
-        <div className="mb-6">
-          <label className="block text-gray-700 text-sm font-bold mb-2" htmlFor="signup-password">Password</label>
-          <input className="shadow-inner appearance-none border rounded-lg w-full py-3 px-4 text-gray-700" id="signup-password" type="password" minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} required />
-        </div>
-        <button type="submit" className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg w-full">Sign Up</button>
-        <p className="text-center text-gray-600 mt-6">
-          Already have an account?{' '}
-          <button type="button" onClick={toggleMode} className="font-bold text-blue-500 hover:text-blue-800">Sign In</button>
-        </p>
+    <>
+      <div className="mb-6 text-center">
+        <h1 className="text-2xl font-bold tracking-tight">Create your account</h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Start solving in a few seconds.</p>
+      </div>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <Input label="Full name" id="name" type="text" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required />
+        <Input label="Email" id="signup-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <Input
+          label="Password"
+          id="signup-password"
+          type="password"
+          autoComplete="new-password"
+          minLength={6}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+        />
+        <p className="-mt-2 text-xs text-slate-500 dark:text-slate-400">At least 6 characters.</p>
+        <Button type="submit" size="lg" loading={submitting} className="w-full">
+          {submitting ? 'Creating account…' : 'Sign up'}
+        </Button>
       </form>
-    </div>
+      <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
+        Already have an account?{' '}
+        <button type="button" onClick={toggleMode} className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+          Sign in
+        </button>
+      </p>
+    </>
   );
 };
 
-
-// --- Authentication Page Component ---
 const AuthPage = () => {
-    const [authMode, setAuthMode] = useState('signIn');
-    const toggleAuthMode = () => {
-        setAuthMode(currentMode => (currentMode === 'signIn' ? 'signUp' : 'signIn'));
-    };
-    return (
-        <div className="min-h-screen bg-gray-100 flex flex-col justify-center items-center font-sans">
-            <div className="w-full max-w-md bg-white rounded-2xl shadow-xl p-8">
-                {authMode === 'signIn' ? <SignInForm toggleMode={toggleAuthMode} /> : <SignUpForm toggleMode={toggleAuthMode} />}
-            </div>
+  const [authMode, setAuthMode] = useState('signIn');
+  const toggleAuthMode = () => setAuthMode((mode) => (mode === 'signIn' ? 'signUp' : 'signIn'));
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <div className="flex items-center justify-between px-4 py-4">
+        <div className="flex items-center gap-2 font-bold tracking-tight">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-sm text-white">{'<>'}</span>
+          CodeSphere
         </div>
-    );
+        <ThemeToggle />
+      </div>
+
+      <div className="flex flex-1 items-center justify-center px-4 pb-16">
+        <Card className="w-full max-w-md animate-fade-in p-8">
+          {authMode === 'signIn'
+            ? <SignInForm toggleMode={toggleAuthMode} />
+            : <SignUpForm toggleMode={toggleAuthMode} onRegistered={() => setAuthMode('signIn')} />}
+        </Card>
+      </div>
+    </div>
+  );
 };
 
 export default AuthPage;

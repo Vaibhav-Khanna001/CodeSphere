@@ -5,8 +5,19 @@
     <link rel="icon" type="image/png" href="/justice.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Online Judge</title>
+    <script>
+      // Runs before first paint, so a dark-theme user never sees a white flash.
+      // Mirrors readTheme() in src/theme.js.
+      (function () {
+        try {
+          var stored = localStorage.getItem('theme');
+          var dark = stored === 'dark' || (stored !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) document.documentElement.classList.add('dark');
+        } catch (e) { /* storage blocked: fall back to light */ }
+      })();
+    </script>
   </head>
-  <body>
+  <body class="bg-slate-50 dark:bg-slate-950">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

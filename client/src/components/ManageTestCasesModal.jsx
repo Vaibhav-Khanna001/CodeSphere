@@ -1,26 +1,34 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import api, { getErrorMessage } from '../api';
+import { useToast } from '../toastContext';
+import { Button, Textarea, Skeleton, EmptyState } from '../ui';
 
 const ManageTestCasesModal = ({ problemId, onClose }) => {
   const [testCases, setTestCases] = useState([]);
-  const [formData, setFormData] = useState({
-    input: '',
-    expectedOutput: '',
-    isSample: false,
-  });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [formData, setFormData] = useState({ input: '', expectedOutput: '', isSample: false });
+  const toast = useToast();
 
-  // Fetch all test cases for this problem when the modal opens
   useEffect(() => {
     const fetchTestCases = async () => {
       try {
         const res = await api.get(`/testcases/${problemId}`);
         setTestCases(res.data);
       } catch (err) {
-        console.error('Failed to fetch test cases', err);
+        toast.error(getErrorMessage(err, 'Failed to load test cases'));
+      } finally {
+        setLoading(false);
       }
     };
     fetchTestCases();
-  }, [problemId]);
+  }, [problemId, toast]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   const onChange = (e) => {
     const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
@@ -29,84 +37,140 @@ const ManageTestCasesModal = ({ problemId, onClose }) => {
 
   const onSubmit = async (e) => {
     e.preventDefault();
+    setSaving(true);
     try {
       const res = await api.post('/testcases', { ...formData, problemId });
       setTestCases((prev) => [...prev, res.data]);
-      setFormData({ input: '', expectedOutput: '', isSample: false }); // Clear form
-      alert('Test case added successfully!');
+      setFormData({ input: '', expectedOutput: '', isSample: false });
+      toast.success('Test case added.');
     } catch (err) {
-      console.error(err);
-      alert('Failed to add test case: ' + getErrorMessage(err));
+      toast.error('Failed to add test case: ' + getErrorMessage(err));
+    } finally {
+      setSaving(false);
     }
   };
-
-
 
   const handleDelete = async (testCaseId) => {
-    if (window.confirm('Are you sure you want to delete this test case?')) {
-      try {
-        await api.delete(`/testcases/${testCaseId}`);
-        setTestCases((prev) => prev.filter((tc) => tc._id !== testCaseId));
-        alert('Test case deleted.');
-      } catch (err) {
-        console.error(err);
-        alert('Failed to delete test case: ' + getErrorMessage(err));
-      }
+    if (!window.confirm('Delete this test case? This cannot be undone.')) return;
+    try {
+      await api.delete(`/testcases/${testCaseId}`);
+      setTestCases((prev) => prev.filter((tc) => tc._id !== testCaseId));
+      toast.success('Test case deleted.');
+    } catch (err) {
+      toast.error('Failed to delete test case: ' + getErrorMessage(err));
     }
   };
 
+  const sampleCount = testCases.filter((tc) => tc.isSample).length;
+
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50">
-      <div className="bg-white p-6 rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-2xl font-bold">Manage Test Cases</h2>
-          <button onClick={onClose} className="text-2xl font-bold">&times;</button>
-        </div>
-        
-        {/* Form to Add New Test Case */}
-        <form onSubmit={onSubmit} className="mb-4 border-b pb-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Input</label>
-              <textarea name="input" value={formData.input} onChange={onChange} placeholder="Leave empty if the program reads no input" className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2" rows="3"></textarea>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Expected Output</label>
-              <textarea name="expectedOutput" value={formData.expectedOutput} onChange={onChange} required className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2" rows="3"></textarea>
-            </div>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Manage test cases"
+        className="flex max-h-[90vh] w-full max-w-3xl animate-fade-in flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900"
+      >
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
+          <div>
+            <h2 className="text-lg font-semibold">Test cases</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {loading ? 'Loading…' : `${testCases.length} total · ${sampleCount} sample · ${testCases.length - sampleCount} hidden`}
+            </p>
           </div>
-          <div className="flex items-center justify-between mt-4">
-            <div className="flex items-start">
-              <div className="flex items-center h-5">
-                <input id="isSample" name="isSample" type="checkbox" checked={formData.isSample} onChange={onChange} className="focus:ring-indigo-500 h-4 w-4 text-indigo-600 border-gray-300 rounded" />
-              </div>
-              <div className="ml-3 text-sm">
-                <label htmlFor="isSample" className="font-medium text-gray-700">Is this a sample test case?</label>
-                <p className="text-gray-500">Sample cases are visible to users.</p>
-              </div>
-            </div>
-            <button type="submit" className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-700">Add Test Case</button>
+          <button
+            onClick={onClose}
+            aria-label="Close"
+            className="rounded-lg p-1.5 text-xl leading-none text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+          >
+            ×
+          </button>
+        </div>
+
+        <form onSubmit={onSubmit} className="shrink-0 border-b border-slate-200 px-6 py-4 dark:border-slate-800">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Textarea
+              label="Input"
+              id="tc-input"
+              name="input"
+              value={formData.input}
+              onChange={onChange}
+              placeholder="Leave empty if the program reads no input"
+              rows="3"
+              className="font-mono"
+              spellCheck={false}
+            />
+            <Textarea
+              label="Expected output"
+              id="tc-output"
+              name="expectedOutput"
+              value={formData.expectedOutput}
+              onChange={onChange}
+              rows="3"
+              required
+              className="font-mono"
+              spellCheck={false}
+            />
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <label htmlFor="isSample" className="flex cursor-pointer items-center gap-2.5 text-sm">
+              <input
+                id="isSample"
+                name="isSample"
+                type="checkbox"
+                checked={formData.isSample}
+                onChange={onChange}
+                className="h-4 w-4 rounded border-slate-300 text-indigo-600 dark:border-slate-600 dark:bg-slate-800"
+              />
+              <span>
+                <span className="font-medium">Sample case</span>
+                <span className="ml-1.5 text-slate-500 dark:text-slate-400">visible to users on the problem page</span>
+              </span>
+            </label>
+            <Button type="submit" size="sm" loading={saving}>{saving ? 'Adding…' : 'Add test case'}</Button>
           </div>
         </form>
-        
-        {/* List of Existing Test Cases */}
-        <div className="flex-grow overflow-y-auto">
-          <h3 className="text-xl font-bold mb-2">Existing Test Cases</h3>
-          {testCases.length > 0 ? (
-            <ul className="divide-y divide-gray-200">
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+          {loading ? (
+            <div className="space-y-3">
+              {[0, 1, 2].map((i) => <Skeleton key={i} className="h-16 w-full" />)}
+            </div>
+          ) : testCases.length === 0 ? (
+            <EmptyState title="No test cases yet" description="Add one above. Submissions are judged against every test case." />
+          ) : (
+            <ul className="space-y-2">
               {testCases.map((tc) => (
-                <li key={tc._id} className="py-3 flex justify-between items-start">
-                  <div className="flex-1">
-                    <div className="text-sm font-medium text-gray-900">Input: <pre className="bg-gray-100 p-1 rounded inline-block">{tc.input}</pre></div>
-                    <div className="text-sm text-gray-500 mt-1">Output: <pre className="bg-gray-100 p-1 rounded inline-block">{tc.expectedOutput}</pre></div>
-                    <p className={`text-xs mt-2 font-semibold ${tc.isSample ? 'text-green-600' : 'text-red-600'}`}>{tc.isSample ? 'SAMPLE' : 'HIDDEN'}</p>
+                <li key={tc._id} className="flex items-start gap-4 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <div className="flex items-center gap-2">
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                        tc.isSample
+                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
+                          : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                      }`}>
+                        {tc.isSample ? 'Sample' : 'Hidden'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div>
+                        <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Input</p>
+                        <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg bg-slate-100 px-2.5 py-1.5 font-mono text-xs dark:bg-slate-800">{tc.input || '(empty)'}</pre>
+                      </div>
+                      <div>
+                        <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Expected output</p>
+                        <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg bg-slate-100 px-2.5 py-1.5 font-mono text-xs dark:bg-slate-800">{tc.expectedOutput}</pre>
+                      </div>
+                    </div>
                   </div>
-                  <button onClick={() => handleDelete(tc._id)} className="ml-4 text-red-600 hover:text-red-900">Delete</button>
+                  <Button variant="danger" size="sm" onClick={() => handleDelete(tc._id)}>Delete</Button>
                 </li>
               ))}
             </ul>
-          ) : (
-            <p>No test cases found for this problem.</p>
           )}
         </div>
       </div>

@@ -1,6 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import api, { getErrorMessage } from '../api';
+import { useToast } from '../toastContext';
+import Layout from './Layout';
+import { Button, Card, Input, Textarea, Select, Skeleton } from '../ui';
+
+const SOLUTION_FIELDS = [
+    ['cpp', 'C++ solution'],
+    ['py', 'Python solution'],
+    ['java', 'Java solution'],
+];
 
 const EditProblemPage = () => {
     const { id } = useParams();
@@ -9,53 +18,39 @@ const EditProblemPage = () => {
         name: '',
         statement: '',
         difficulty: 'Easy',
-        solutionCode: {
-            cpp: '',
-            py: '',
-            java: ''
-        }
+        solutionCode: { cpp: '', py: '', java: '' },
     });
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const toast = useToast();
 
     useEffect(() => {
         const fetchProblem = async () => {
             try {
                 // Admin-only endpoint: the public one does not include reference solutions.
                 const res = await api.get(`/problems/${id}/admin`);
-                // Ensure every solutionCode field is a string, even if it's missing from the DB
-                const fetchedProblem = {
+                setProblem({
                     ...res.data,
-                    solutionCode: { cpp: '', py: '', java: '', ...(res.data.solutionCode || {}) }
-                };
-                setProblem(fetchedProblem);
-                setLoading(false);
+                    // Ensure every solutionCode field is a string, even if missing from the DB.
+                    solutionCode: { cpp: '', py: '', java: '', ...(res.data.solutionCode || {}) },
+                });
             } catch (err) {
-                console.error(err);
-                alert('Failed to load problem for editing.');
+                toast.error(getErrorMessage(err, 'Failed to load problem for editing'));
+            } finally {
                 setLoading(false);
             }
         };
         fetchProblem();
-    }, [id]);
+    }, [id, toast]);
 
     const handleChange = (e) => {
         const { name, value } = e.target;
-        setProblem(prev => ({
-            ...prev,
-            [name]: value
-        }));
+        setProblem((prev) => ({ ...prev, [name]: value }));
     };
 
     const handleSolutionCodeChange = (e) => {
-        const { name, value } = e.target; // name will be "cpp", "py", or "java"
-        setProblem(prev => ({
-            ...prev,
-            solutionCode: {
-                ...prev.solutionCode,
-                [name]: value
-            }
-        }));
+        const { name, value } = e.target; // name is "cpp", "py" or "java"
+        setProblem((prev) => ({ ...prev, solutionCode: { ...prev.solutionCode, [name]: value } }));
     };
 
     const handleSubmit = async (e) => {
@@ -64,121 +59,77 @@ const EditProblemPage = () => {
         try {
             const { name, statement, difficulty, solutionCode } = problem;
             await api.put(`/problems/${id}`, { name, statement, difficulty, solutionCode });
-            alert('Problem updated successfully!');
-            navigate(`/admin`); // Redirect to the admin dashboard after update
+            toast.success('Problem updated.');
+            navigate('/admin');
         } catch (err) {
-            console.error('Failed to update problem:', err);
-            alert('Error updating problem: ' + getErrorMessage(err));
+            toast.error('Error updating problem: ' + getErrorMessage(err));
         } finally {
             setSaving(false);
         }
     };
 
-    if (loading) {
-        return <div className="min-h-screen flex items-center justify-center">Loading Problem Editor...</div>;
-    }
-
     return (
-        <div className="container mx-auto p-8">
-            <Link to="/admin" className="text-blue-500 hover:underline mb-6 inline-block">&larr; Back to Dashboard</Link>
-            <h1 className="text-3xl font-bold mb-6">Edit Problem: {problem.name}</h1>
-            
-            <form onSubmit={handleSubmit} className="space-y-6 bg-white p-8 rounded-lg shadow-md">
-                <div>
-                    <label htmlFor="name" className="block text-sm font-medium text-gray-700">Problem Name</label>
-                    <input
-                        type="text"
-                        name="name"
-                        id="name"
-                        value={problem.name}
-                        onChange={handleChange}
-                        className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
-                        required
-                    />
-                </div>
+        <Layout>
+            <Link
+                to="/admin"
+                className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+            >
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+                Back to admin
+            </Link>
 
-                <div>
-                    <label htmlFor="statement" className="block text-sm font-medium text-gray-700">Problem Statement</label>
-                    <textarea
-                        name="statement"
-                        id="statement"
-                        value={problem.statement}
-                        onChange={handleChange}
-                        rows="10"
-                        className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 font-mono"
-                        required
-                    />
-                </div>
+            {loading ? (
+                <Card className="space-y-4 p-8">
+                    <Skeleton className="h-8 w-1/2" />
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-32 w-full" />
+                    <Skeleton className="h-10 w-48" />
+                </Card>
+            ) : (
+                <>
+                    <h1 className="mb-6 text-2xl font-bold tracking-tight">Edit problem</h1>
+                    <Card className="p-6 sm:p-8">
+                        <form onSubmit={handleSubmit} className="space-y-5">
+                            <Input label="Name" id="name" name="name" value={problem.name} onChange={handleChange} required />
+                            <Textarea label="Statement" id="statement" name="statement" value={problem.statement} onChange={handleChange} rows="10" required />
+                            <Select label="Difficulty" id="difficulty" name="difficulty" value={problem.difficulty} onChange={handleChange} className="sm:max-w-xs">
+                                <option value="Easy">Easy</option>
+                                <option value="Medium">Medium</option>
+                                <option value="Hard">Hard</option>
+                            </Select>
 
-                <div>
-                    <label htmlFor="difficulty" className="block text-sm font-medium text-gray-700">Difficulty</label>
-                    <select
-                        name="difficulty"
-                        id="difficulty"
-                        value={problem.difficulty}
-                        onChange={handleChange}
-                        className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
-                    >
-                        <option>Easy</option>
-                        <option>Medium</option>
-                        <option>Hard</option>
-                    </select>
-                </div>
+                            <div className="border-t border-slate-200 pt-5 dark:border-slate-800">
+                                <h2 className="mb-1 text-sm font-semibold">Reference solutions</h2>
+                                <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+                                    Used to generate expected output for custom test cases. Never sent to users.
+                                </p>
+                                <div className="space-y-4">
+                                    {SOLUTION_FIELDS.map(([key, label]) => (
+                                        <Textarea
+                                            key={key}
+                                            label={label}
+                                            id={key}
+                                            name={key}
+                                            value={problem.solutionCode[key]}
+                                            onChange={handleSolutionCodeChange}
+                                            rows="12"
+                                            className="font-mono"
+                                            spellCheck={false}
+                                            placeholder={`Enter the ${label.replace(' solution', '')} solution here…`}
+                                        />
+                                    ))}
+                                </div>
+                            </div>
 
-                <hr />
-
-                <h2 className="text-xl font-semibold">Solution Code</h2>
-                
-                <div>
-                    <label htmlFor="cpp" className="block text-sm font-medium text-gray-700">C++ Solution</label>
-                    <textarea
-                        name="cpp"
-                        id="cpp"
-                        value={problem.solutionCode.cpp}
-                        onChange={handleSolutionCodeChange}
-                        rows="12"
-                        className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 font-mono bg-gray-50"
-                        placeholder="Enter the C++ solution code here..."
-                    />
-                </div>
-                
-                <div>
-                    <label htmlFor="py" className="block text-sm font-medium text-gray-700">Python Solution</label>
-                    <textarea
-                        name="py"
-                        id="py"
-                        value={problem.solutionCode.py}
-                        onChange={handleSolutionCodeChange}
-                        rows="12"
-                        className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 font-mono bg-gray-50"
-                        placeholder="Enter the Python solution code here..."
-                    />
-                </div>
-
-                <div>
-                    <label htmlFor="java" className="block text-sm font-medium text-gray-700">Java Solution</label>
-                    <textarea
-                        name="java"
-                        id="java"
-                        value={problem.solutionCode.java}
-                        onChange={handleSolutionCodeChange}
-                        rows="12"
-                        className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 font-mono bg-gray-50"
-                        placeholder="Enter the Java solution code here..."
-                    />
-                </div>
-
-                <div>
-                    <button
-                        type="submit"
-                        disabled={saving}
-                        className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:bg-gray-400"
-                    >
-                        {saving ? 'Saving...' : 'Save Changes'}
-                    </button>
-                </div>
-            </form>
-        </div>
+                            <div className="flex gap-2">
+                                <Button type="submit" loading={saving}>{saving ? 'Saving…' : 'Save changes'}</Button>
+                                <Button type="button" variant="secondary" onClick={() => navigate('/admin')}>Cancel</Button>
+                            </div>
+                        </form>
+                    </Card>
+                </>
+            )}
+        </Layout>
     );
 };
 

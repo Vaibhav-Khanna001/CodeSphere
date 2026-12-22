@@ -1,6 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { BrowserRouter as Router, Route, Routes, Navigate } from 'react-router-dom';
 import api from './api';
+import { ToastProvider } from './toast';
+import { Spinner } from './ui';
+import { UserContext } from './user';
 import AuthPage from './components/AuthPage';
 import AdminDashboard from './components/AdminDashboard';
 import ProblemListPage from './components/ProblemListPage';
@@ -38,23 +41,38 @@ const App = () => {
     checkUserRole();
   }, [token]);
 
-  if (loading) {
-    return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
-  }
+  const signOut = useCallback(() => {
+    localStorage.removeItem('token');
+    window.location.assign('/');
+  }, []);
 
   const isAdmin = Boolean(token) && userRole === 'admin';
+  const user = useMemo(() => ({ userRole, isAdmin, signOut }), [userRole, isAdmin, signOut]);
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center gap-3 text-slate-500 dark:text-slate-400">
+        <Spinner className="h-5 w-5" />
+        <span className="text-sm font-medium">Loading…</span>
+      </div>
+    );
+  }
 
   return (
-    <Router>
-      <Routes>
-        <Route path="/" element={!token ? <AuthPage /> : <HomeRedirect userRole={userRole} />} />
-        <Route path="/admin" element={isAdmin ? <AdminDashboard /> : <Navigate to="/" replace />} />
-        <Route path="/problems" element={token ? <ProblemListPage /> : <Navigate to="/" replace />} />
-        <Route path="/problem/:id" element={token ? <ProblemPage /> : <Navigate to="/" replace />} />
-        <Route path="/problems/:id/edit" element={isAdmin ? <EditProblemPage /> : <Navigate to="/" replace />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </Router>
+    <ToastProvider>
+      <UserContext.Provider value={user}>
+        <Router>
+          <Routes>
+            <Route path="/" element={!token ? <AuthPage /> : <HomeRedirect userRole={userRole} />} />
+            <Route path="/admin" element={isAdmin ? <AdminDashboard /> : <Navigate to="/" replace />} />
+            <Route path="/problems" element={token ? <ProblemListPage /> : <Navigate to="/" replace />} />
+            <Route path="/problem/:id" element={token ? <ProblemPage /> : <Navigate to="/" replace />} />
+            <Route path="/problems/:id/edit" element={isAdmin ? <EditProblemPage /> : <Navigate to="/" replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Router>
+      </UserContext.Provider>
+    </ToastProvider>
   );
 };
 

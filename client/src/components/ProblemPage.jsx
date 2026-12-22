@@ -1,6 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import Editor from 'react-simple-code-editor';
+import { highlight, languages } from 'prismjs/components/prism-core';
+import 'prismjs/components/prism-clike';
+import 'prismjs/components/prism-c';
+import 'prismjs/components/prism-cpp';
+import 'prismjs/components/prism-python';
+import 'prismjs/components/prism-java';
 import api, { getErrorMessage } from '../api';
+import { useToast } from '../toastContext';
+import { Button, DifficultyBadge, Skeleton, ThemeToggle, Spinner } from '../ui';
 
 const boilerplates = {
     cpp: `#include <iostream>\n#include <string>\n#include <vector>\n\nint main() {\n    // Your C++ code here\n    std::cout << "Hello World";\n    return 0;\n}`,
@@ -8,13 +17,32 @@ const boilerplates = {
     java: `class Main {\n    public static void main(String[] args) {\n        // Your Java code here\n        System.out.println("Hello World");\n    }\n}`
 };
 
+const prismLanguages = { cpp: languages.cpp, py: languages.python, java: languages.java };
+
+const LANGUAGE_LABELS = { cpp: 'C++', py: 'Python', java: 'Java' };
+
 // Same comparison rules as the server's judge: ignore CRLF and trailing whitespace.
 const normalizeOutput = (text = '') =>
     String(text).replace(/\r\n/g, '\n').split('\n').map((line) => line.trimEnd()).join('\n').trim();
 
+const Pane = ({ label, children, tone = 'neutral' }) => {
+    const tones = {
+        neutral: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
+        correct: 'bg-emerald-50 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200',
+        wrong: 'bg-rose-50 text-rose-900 dark:bg-rose-500/10 dark:text-rose-200',
+    };
+    return (
+        <div className="mt-2">
+            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</p>
+            <pre className={`overflow-x-auto whitespace-pre-wrap rounded-lg px-3 py-2 font-mono text-xs ${tones[tone]}`}>{children}</pre>
+        </div>
+    );
+};
+
 const ProblemPage = () => {
     const { id } = useParams();
     const [problem, setProblem] = useState(null);
+    const [loadFailed, setLoadFailed] = useState(false);
     const [displayedTestCases, setDisplayedTestCases] = useState([]);
     const [code, setCode] = useState(boilerplates.cpp);
     const [customInput, setCustomInput] = useState('');
@@ -26,8 +54,9 @@ const ProblemPage = () => {
     const [submissionResult, setSubmissionResult] = useState(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [topPaneHeight, setTopPaneHeight] = useState(65);
-    const isResizing = useRef(false);
+    const [isResizing, setIsResizing] = useState(false);
     const resizableContainerRef = useRef(null);
+    const toast = useToast();
 
     // Reset the editor to the language's template whenever the language changes.
     useEffect(() => {
@@ -48,16 +77,16 @@ const ProblemPage = () => {
                 setProblem(res.data.problem);
                 setDisplayedTestCases(res.data.testCases);
             } catch (err) {
-                console.error(err);
-                alert('Failed to load problem.');
+                setLoadFailed(true);
+                toast.error(getErrorMessage(err, 'Failed to load problem'));
             }
         };
         fetchProblem();
-    }, [id]);
+    }, [id, toast]);
 
     const handleIncludeCustomTestCase = async () => {
         if (!customInput.trim()) {
-            alert('Custom input cannot be empty.');
+            toast.error('Custom input cannot be empty.');
             return;
         }
         setIsIncludingCustomCase(true);
@@ -77,14 +106,14 @@ const ProblemPage = () => {
             };
             setDisplayedTestCases((prev) => [...prev, newCustomCase]);
             setCustomInput('');
+            toast.success('Custom case added.');
         } catch (err) {
-            console.error("Failed to generate expected output:", err);
-            alert('Could not generate the expected output for your custom input: ' + getErrorMessage(err));
+            toast.error('Could not generate the expected output: ' + getErrorMessage(err));
         } finally {
             setIsIncludingCustomCase(false);
         }
     };
-    
+
     const handleRunCode = async () => {
         setIsRunning(true);
         setRunResults({});
@@ -125,152 +154,228 @@ const ProblemPage = () => {
         }
     };
 
+    // Both listeners are defined here so the same function identities are
+    // removed on mouse-up; hoisting them to the component body leaked a new
+    // listener on every drag, because each render created fresh identities.
     const handleMouseDown = () => {
-        isResizing.current = true;
-        window.addEventListener('mousemove', handleMouseMove);
-        window.addEventListener('mouseup', handleMouseUp);
+        setIsResizing(true);
+        const onMove = (e) => {
+            const container = resizableContainerRef.current;
+            if (!container) return;
+            const { top } = container.getBoundingClientRect();
+            const percent = ((e.clientY - top) / container.offsetHeight) * 100;
+            setTopPaneHeight(Math.min(80, Math.max(20, percent)));
+        };
+        const onUp = () => {
+            setIsResizing(false);
+            window.removeEventListener('mousemove', onMove);
+            window.removeEventListener('mouseup', onUp);
+        };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
     };
 
-    const handleMouseMove = (e) => {
-        if (!isResizing.current) return;
-        const container = resizableContainerRef.current;
-        if (!container) return;
-        const containerTop = container.getBoundingClientRect().top;
-        const containerHeight = container.offsetHeight;
-        let newHeightPercent = ((e.clientY - containerTop) / containerHeight) * 100;
-        if (newHeightPercent < 20) newHeightPercent = 20;
-        if (newHeightPercent > 80) newHeightPercent = 80;
-        setTopPaneHeight(newHeightPercent);
-    };
-
-    const handleMouseUp = () => {
-        isResizing.current = false;
-        window.removeEventListener('mousemove', handleMouseMove);
-        window.removeEventListener('mouseup', handleMouseUp);
-    };
-
-    if (!problem) {
-        return <div className="min-h-screen flex items-center justify-center">Loading Problem...</div>;
-    }
+    const sampleCount = displayedTestCases.filter((c) => !c.isCustom).length;
+    const busy = isRunning || isSubmitting;
 
     return (
-        <div className="flex flex-col md:flex-row h-screen bg-gray-100 font-sans">
-            {/* Left Section */}
-            <div className="w-full md:w-2/5 p-6 bg-white overflow-y-auto">
-                <Link to="/problems" className="text-blue-500 hover:underline mb-4 inline-block">&larr; Back to Problems</Link>
-                <h1 className="text-3xl font-bold mb-2">{problem.name}</h1>
-                <span className={`text-sm font-medium px-2.5 py-0.5 rounded-full ${problem.difficulty === 'Easy' ? 'bg-green-100 text-green-800' : problem.difficulty === 'Medium' ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800'}`}>{problem.difficulty}</span>
-                <p className="text-gray-700 mt-4 whitespace-pre-wrap">{problem.statement}</p>
-            </div>
+        <div className={`flex h-screen flex-col ${isResizing ? 'select-none' : ''}`}>
+            <header className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 px-4 dark:border-slate-800">
+                <Link
+                    to="/problems"
+                    className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                >
+                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+                    <span className="hidden sm:inline">Problems</span>
+                </Link>
 
-            {/* Right Section */}
-            <div className="w-full md:w-3/5 flex flex-col">
-                <div className="p-2 flex-shrink-0 border-b bg-white flex justify-between items-center">
-                    <div>
-                        <button onClick={handleRunCode} disabled={isRunning || isSubmitting} className="bg-green-500 text-white px-4 py-2 rounded mr-2 hover:bg-green-600 disabled:bg-gray-400">
-                            {isRunning ? 'Running...' : 'Run'}
-                        </button>
-                        <button onClick={handleSubmit} disabled={isSubmitting || isRunning} className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 disabled:bg-gray-400">
-                            {isSubmitting ? 'Submitting...' : 'Submit'}
-                        </button>
-                    </div>
-                    <div>
-                        <label htmlFor="language" className="mr-2 font-medium">Language:</label>
-                        <select
-                            id="language"
-                            value={language}
-                            onChange={(e) => setLanguage(e.target.value)}
-                            className="border rounded p-2"
-                        >
-                            <option value="cpp">C++</option>
-                            <option value="py">Python</option>
-                            <option value="java">Java</option>
-                        </select>
-                    </div>
+                <div className="flex min-w-0 items-center gap-2.5">
+                    <h1 className="truncate font-semibold">{problem ? problem.name : 'Loading…'}</h1>
+                    {problem && <DifficultyBadge difficulty={problem.difficulty} />}
                 </div>
-                <div ref={resizableContainerRef} className="flex-grow flex flex-col">
-                    <div className="p-4" style={{ height: `${topPaneHeight}%` }}>
-                        <textarea
+
+                <div className="ml-auto flex items-center gap-2">
+                    <select
+                        value={language}
+                        onChange={(e) => setLanguage(e.target.value)}
+                        aria-label="Language"
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium dark:border-slate-700 dark:bg-slate-800"
+                    >
+                        {Object.entries(LANGUAGE_LABELS).map(([value, label]) => (
+                            <option key={value} value={value}>{label}</option>
+                        ))}
+                    </select>
+                    <Button variant="secondary" size="sm" onClick={handleRunCode} disabled={busy || !problem} loading={isRunning}>
+                        {isRunning ? 'Running…' : 'Run'}
+                    </Button>
+                    <Button size="sm" onClick={handleSubmit} disabled={busy || !problem} loading={isSubmitting}>
+                        {isSubmitting ? 'Judging…' : 'Submit'}
+                    </Button>
+                    <ThemeToggle />
+                </div>
+            </header>
+
+            <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+                <section className="w-full overflow-y-auto border-b border-slate-200 p-6 dark:border-slate-800 md:w-2/5 md:border-b-0 md:border-r">
+                    {!problem ? (
+                        loadFailed ? (
+                            <p className="text-sm text-slate-500 dark:text-slate-400">
+                                This problem could not be loaded.{' '}
+                                <Link to="/problems" className="font-medium text-indigo-600 hover:underline dark:text-indigo-400">Back to problems</Link>
+                            </p>
+                        ) : (
+                            <div className="space-y-3">
+                                <Skeleton className="h-7 w-2/3" />
+                                <Skeleton className="h-4 w-full" />
+                                <Skeleton className="h-4 w-full" />
+                                <Skeleton className="h-4 w-4/5" />
+                                <Skeleton className="h-4 w-3/5" />
+                            </div>
+                        )
+                    ) : (
+                        <article className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                            {problem.statement}
+                        </article>
+                    )}
+                </section>
+
+                <section ref={resizableContainerRef} className="flex min-h-0 w-full flex-col md:w-3/5">
+                    <div className="min-h-0 overflow-auto bg-slate-900 dark:bg-slate-900" style={{ height: `${topPaneHeight}%` }}>
+                        <Editor
                             value={code}
-                            onChange={e => setCode(e.target.value)}
-                            className="w-full h-full bg-[#282a36] text-[#f8f8f2] font-mono text-sm p-4 rounded-lg focus:outline-none resize-none"
-                            style={{ fontFamily: '"Fira code", "Fira Mono", monospace', fontSize: 14 }}
+                            onValueChange={setCode}
+                            highlight={(source) => highlight(source, prismLanguages[language] || prismLanguages.cpp, language)}
+                            padding={16}
+                            textareaClassName="focus:outline-none"
+                            className="min-h-full font-mono text-slate-100 caret-white"
+                            style={{ fontFamily: '"Fira Code", "Fira Mono", ui-monospace, monospace', fontSize: 13.5 }}
                         />
                     </div>
-                    <div className="w-full h-2 bg-gray-300 cursor-row-resize hover:bg-blue-400 transition-colors flex-shrink-0" onMouseDown={handleMouseDown} />
-                    <div className="p-4 bg-white overflow-y-auto" style={{ height: `${100 - topPaneHeight}%` }}>
-                        <h2 className="text-xl font-semibold mb-2">Test Cases</h2>
-                        <div className="space-y-4 mb-4">
+
+                    <div
+                        onMouseDown={handleMouseDown}
+                        role="separator"
+                        aria-orientation="horizontal"
+                        className="group h-1.5 shrink-0 cursor-row-resize bg-slate-200 transition-colors hover:bg-indigo-500 dark:bg-slate-800"
+                    />
+
+                    <div className="min-h-0 flex-1 overflow-y-auto p-4" style={{ height: `${100 - topPaneHeight}%` }}>
+                        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                            Test cases
+                        </h2>
+
+                        <div className="mb-5 space-y-3">
+                            {displayedTestCases.length === 0 && (
+                                <p className="text-sm text-slate-500 dark:text-slate-400">No sample test cases for this problem.</p>
+                            )}
                             {displayedTestCases.map((tc, index) => {
                                 const result = runResults[tc._id];
                                 const isCorrect = result && result.success && normalizeOutput(result.output) === normalizeOutput(tc.expectedOutput);
-                                
+
                                 return (
-                                    <div key={tc._id} className={`border rounded-lg p-3 ${tc.isCustom ? 'border-blue-300 bg-blue-50' : 'bg-gray-50'}`}>
-                                        <h3 className="font-bold">{tc.isCustom ? `Custom Case #${index + 1 - displayedTestCases.filter(c => !c.isCustom).length}` : `Sample Case #${index + 1}`}</h3>
-                                        <div className="mt-2">
-                                            <label className="text-xs font-semibold">Input:</label>
-                                            <pre className="bg-gray-200 p-2 rounded text-sm mt-1 whitespace-pre-wrap">{tc.input}</pre>
+                                    <div
+                                        key={tc._id}
+                                        className={`rounded-xl border p-3.5 ${
+                                            tc.isCustom
+                                                ? 'border-indigo-300 bg-indigo-50/50 dark:border-indigo-500/40 dark:bg-indigo-500/5'
+                                                : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'
+                                        }`}
+                                    >
+                                        <div className="flex items-center justify-between gap-2">
+                                            <h3 className="text-sm font-semibold">
+                                                {tc.isCustom ? `Custom case #${index + 1 - sampleCount}` : `Sample case #${index + 1}`}
+                                            </h3>
+                                            {result && (
+                                                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                                                    !result.success
+                                                        ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400'
+                                                        : isCorrect
+                                                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
+                                                            : 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400'
+                                                }`}>
+                                                    {!result.success ? 'Error' : isCorrect ? 'Correct' : 'Wrong answer'}
+                                                </span>
+                                            )}
                                         </div>
-                                        <div className="mt-2">
-                                            <label className="text-xs font-semibold">Expected Output:</label>
-                                            <pre className="bg-gray-200 p-2 rounded text-sm mt-1 whitespace-pre-wrap">{tc.expectedOutput}</pre>
-                                        </div>
+
+                                        <Pane label="Input">{tc.input}</Pane>
+                                        <Pane label="Expected output">{tc.expectedOutput}</Pane>
                                         {result && (
-                                            <div className="mt-2">
-                                                <label className={`text-xs font-semibold ${result.success && isCorrect ? 'text-green-600' : 'text-red-600'}`}>
-                                                    { !result.success ? 'Error:' : 'Your Output:' }
-                                                    { result.success && !isCorrect && <span className="font-bold"> (Wrong Answer)</span> }
-                                                    { result.success && isCorrect && <span className="font-bold"> (Correct)</span> }
-                                                </label>
-                                                <pre className={`p-2 rounded text-sm mt-1 whitespace-pre-wrap ${result.success && isCorrect ? 'bg-green-100' : 'bg-red-100'}`}>
-                                                    {result.output}
-                                                </pre>
-                                            </div>
+                                            <Pane
+                                                label={result.success ? 'Your output' : 'Error'}
+                                                tone={result.success && isCorrect ? 'correct' : 'wrong'}
+                                            >
+                                                {result.output}
+                                            </Pane>
                                         )}
                                     </div>
                                 );
                             })}
                         </div>
-                        <div>
-                            <h3 className="font-bold mb-2">Custom Input</h3>
+
+                        <div className="rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+                            <h3 className="text-sm font-semibold">Custom input</h3>
+                            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                                The reference solution generates the expected output for you.
+                            </p>
                             <textarea
                                 value={customInput}
                                 onChange={(e) => setCustomInput(e.target.value)}
-                                className="w-full p-2 border rounded"
-                                placeholder="Enter your custom input here..."
+                                placeholder="Enter your own input…"
                                 rows="3"
+                                className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-900 placeholder-slate-400 focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500"
                             />
-                            <button 
-                                onClick={handleIncludeCustomTestCase} 
+                            <Button
+                                variant="secondary"
+                                size="sm"
+                                className="mt-2"
+                                onClick={handleIncludeCustomTestCase}
                                 disabled={isIncludingCustomCase}
-                                className="bg-gray-600 text-white px-4 py-2 rounded mt-2 hover:bg-gray-700 disabled:bg-gray-400"
+                                loading={isIncludingCustomCase}
                             >
-                                {isIncludingCustomCase ? 'Generating...' : 'Include'}
-                            </button>
+                                {isIncludingCustomCase ? 'Generating…' : 'Add case'}
+                            </Button>
                         </div>
                     </div>
-                </div>
+                </section>
             </div>
 
             {isModalOpen && submissionResult && (
-                <div className="fixed inset-0 bg-black bg-opacity-60 flex justify-center items-center z-50">
-                    <div className={`bg-white p-8 rounded-lg shadow-2xl text-center w-full max-w-md ${
-                        submissionResult.verdict === 'Successful' ? 'border-t-8 border-green-500' : 'border-t-8 border-red-500'
-                    }`}>
-                        <h2 className={`text-3xl font-bold mb-4 ${
-                            submissionResult.verdict === 'Successful' ? 'text-green-600' : 'text-red-600'
-                        }`}>
-                            {submissionResult.verdict}
-                        </h2>
-                        <p className="text-gray-700 mb-6">{submissionResult.message}</p>
-                        <button 
-                            onClick={() => setIsModalOpen(false)} 
-                            className="bg-gray-700 text-white px-6 py-2 rounded hover:bg-gray-800"
-                        >
-                            Close
-                        </button>
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+                    onClick={() => setIsModalOpen(false)}
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full max-w-md animate-fade-in overflow-hidden rounded-2xl bg-white text-center shadow-2xl dark:bg-slate-900"
+                    >
+                        <div className={`h-1.5 ${submissionResult.verdict === 'Successful' ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                        <div className="p-8">
+                            <div className={`mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full text-2xl ${
+                                submissionResult.verdict === 'Successful'
+                                    ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
+                                    : 'bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400'
+                            }`}>
+                                {submissionResult.verdict === 'Successful' ? '✓' : '✕'}
+                            </div>
+                            <h2 className={`text-2xl font-bold ${
+                                submissionResult.verdict === 'Successful'
+                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                    : 'text-rose-600 dark:text-rose-400'
+                            }`}>
+                                {submissionResult.verdict}
+                            </h2>
+                            <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600 dark:text-slate-400">{submissionResult.message}</p>
+                            <Button variant="secondary" className="mt-6 w-full" onClick={() => setIsModalOpen(false)}>Close</Button>
+                        </div>
                     </div>
+                </div>
+            )}
+
+            {busy && (
+                <div className="pointer-events-none fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-lg dark:bg-slate-100 dark:text-slate-900">
+                    <Spinner />
+                    {isRunning ? 'Running your code…' : 'Judging your submission…'}
                 </div>
             )}
         </div>

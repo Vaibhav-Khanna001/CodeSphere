@@ -1,3 +1,73 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+  }
+
+  /* The code editor and output panes scroll a lot; the default bars are jarring
+     against a dark surface. */
+  ::-webkit-scrollbar {
+    @apply h-2 w-2;
+  }
+  ::-webkit-scrollbar-track {
+    @apply bg-transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-slate-300 dark:bg-slate-700;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-slate-400 dark:bg-slate-600;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-indigo-500 ring-offset-2 ring-offset-slate-50 dark:ring-offset-slate-950;
+  }
+}
+
+/* Prism tokens, themed for both modes. The editor uses prismjs for highlighting
+   and ships no palette of its own. */
+@layer components {
+  .token.comment,
+  .token.prolog,
+  .token.doctype,
+  .token.cdata {
+    @apply text-slate-500;
+  }
+  .token.punctuation {
+    @apply text-slate-500 dark:text-slate-400;
+  }
+  .token.property,
+  .token.tag,
+  .token.constant,
+  .token.symbol,
+  .token.deleted,
+  .token.number,
+  .token.boolean {
+    @apply text-rose-600 dark:text-rose-400;
+  }
+  .token.selector,
+  .token.attr-name,
+  .token.string,
+  .token.char,
+  .token.builtin,
+  .token.inserted {
+    @apply text-emerald-600 dark:text-emerald-400;
+  }
+  .token.operator,
+  .token.entity,
+  .token.url {
+    @apply text-sky-600 dark:text-sky-400;
+  }
+  .token.atrule,
+  .token.attr-value,
+  .token.keyword {
+    @apply text-violet-600 dark:text-violet-400;
+  }
+  .token.function,
+  .token.class-name {
+    @apply text-amber-600 dark:text-amber-300;
+  }
+}
