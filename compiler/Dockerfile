@@ -28,8 +28,13 @@ RUN npm install
 # Step 7: Copy the rest of the microservice's source code
 COPY . .
 
-# Step 8: Expose the port the compiler service runs on
+# Step 8: Drop root. Submitted code runs as this user, which owns only /app
+# (where index.js creates the per-job directories) and nothing else in the image.
+RUN useradd --create-home --uid 1001 runner && chown -R runner:runner /app
+USER runner
+
+# Step 9: Expose the port the compiler service runs on
 EXPOSE 5001
 
-# Step 9: Define the command to run the application
+# Step 10: Define the command to run the application
 CMD [ "node", "index.js" ]

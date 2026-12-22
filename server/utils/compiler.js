@@ -1,5 +1,5 @@
 const axios = require('axios');
-const { COMPILER_SERVICE_URL } = require('../config');
+const { COMPILER_SERVICE_URL, RUN_TOKEN } = require('../config');
 
 // Generous upper bound; the compiler service enforces its own per-run time limit.
 const REQUEST_TIMEOUT_MS = 60000;
@@ -9,7 +9,7 @@ const runCode = async ({ language, code, input = '' }) => {
     const response = await axios.post(
         COMPILER_SERVICE_URL,
         { language, code, input },
-        { timeout: REQUEST_TIMEOUT_MS }
+        { timeout: REQUEST_TIMEOUT_MS, headers: { 'x-run-token': RUN_TOKEN } }
     );
     return response.data.output;
 };

@@ -1,7 +1,21 @@
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 
 const DEFAULT_TIMEOUT_MS = Number(process.env.EXECUTION_TIMEOUT_MS) || 5000;
 const MAX_OUTPUT_BYTES = 1024 * 1024; // 1 MB
+
+// Caps on the submitted program: 64 processes stops fork bombs, 1 GB of address
+// space stops runaway allocation while still leaving room for the JVM to start.
+// shortcut: --as caps virtual, not resident, memory, so the container's own RAM
+// limit is still what enforces real usage; move to cgroups if that is not enough.
+const LIMIT_ARGS = ['--nproc=64', '--as=1073741824', '--'];
+
+// prlimit is Linux-only, so it is absent when running this service directly on
+// macOS for development. The Docker image is Linux, so the deployed service
+// always has it; warn loudly rather than dropping the limits unnoticed.
+const HAS_PRLIMIT = spawnSync('prlimit', ['--version']).error === undefined;
+if (!HAS_PRLIMIT) {
+    console.warn('WARNING: prlimit not found. Submitted code runs WITHOUT process or memory limits. Development only - never deploy like this.');
+}
 
 /**
  * Runs a command, feeds it `input` on stdin and resolves with its stdout.
@@ -9,7 +23,9 @@ const MAX_OUTPUT_BYTES = 1024 * 1024; // 1 MB
  */
 const runProcess = (command, args, { input = '', cwd, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) =>
     new Promise((resolve, reject) => {
-        const child = spawn(command, args, { cwd });
+        const child = HAS_PRLIMIT
+            ? spawn('prlimit', [...LIMIT_ARGS, command, ...args], { cwd })
+            : spawn(command, args, { cwd });
 
         let stdout = '';
         let stderr = '';

@@ -2,7 +2,6 @@ const express = require('express');
 const { v4: uuid } = require('uuid');
 const fs = require('fs');
 const path = require('path');
-const cors = require('cors');
 
 const cpp = require('./executeCpp');
 const py = require('./executePy');
@@ -15,15 +14,29 @@ const executors = {
     java: { run: java.executeJava, sourceFile: java.sourceFile },
 };
 
+// This service executes untrusted code, so it must never be reachable without the token.
+const RUN_TOKEN = process.env.RUN_TOKEN;
+if (!RUN_TOKEN) {
+    console.error('Missing required environment variable: RUN_TOKEN. See .env.example.');
+    process.exit(1);
+}
+
+const requireToken = (req, res, next) => {
+    if (req.get('x-run-token') !== RUN_TOKEN) {
+        return res.status(401).json({ success: false, error: 'Unauthorized' });
+    }
+    next();
+};
+
+// No CORS: only the backend calls this service, never a browser.
 const app = express();
-app.use(cors());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json({ limit: '1mb' }));
 
 const jobsRoot = path.join(__dirname, 'jobs');
 fs.mkdirSync(jobsRoot, { recursive: true });
 
-app.post('/run', async (req, res) => {
+app.post('/run', requireToken, async (req, res) => {
     const { language = 'cpp', code, input } = req.body;
 
     if (typeof code !== 'string' || code.trim() === '') {
