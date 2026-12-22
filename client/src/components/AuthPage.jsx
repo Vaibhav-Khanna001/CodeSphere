@@ -27,7 +27,7 @@ const SignInForm = ({ toggleMode }) => {
     <>
       <div className="mb-6 text-center">
         <h1 className="text-2xl font-bold tracking-tight">Welcome back</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Sign in to continue solving.</p>
+        <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Sign in to continue solving.</p>
       </div>
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input label="Email" id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
@@ -36,9 +36,9 @@ const SignInForm = ({ toggleMode }) => {
           {submitting ? 'Signing in…' : 'Sign in'}
         </Button>
       </form>
-      <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
+      <p className="mt-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
         Don&apos;t have an account?{' '}
-        <button type="button" onClick={toggleMode} className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+        <button type="button" onClick={toggleMode} className="font-semibold text-blue-600 hover:underline dark:text-blue-400">
           Sign up
         </button>
       </p>
@@ -72,7 +72,7 @@ const SignUpForm = ({ toggleMode, onRegistered }) => {
     <>
       <div className="mb-6 text-center">
         <h1 className="text-2xl font-bold tracking-tight">Create your account</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Start solving in a few seconds.</p>
+        <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Start solving in a few seconds.</p>
       </div>
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input label="Full name" id="name" type="text" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required />
@@ -87,14 +87,14 @@ const SignUpForm = ({ toggleMode, onRegistered }) => {
           onChange={(e) => setPassword(e.target.value)}
           required
         />
-        <p className="-mt-2 text-xs text-slate-500 dark:text-slate-400">At least 6 characters.</p>
+        <p className="-mt-2 text-xs text-zinc-500 dark:text-zinc-400">At least 6 characters.</p>
         <Button type="submit" size="lg" loading={submitting} className="w-full">
           {submitting ? 'Creating account…' : 'Sign up'}
         </Button>
       </form>
-      <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
+      <p className="mt-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
         Already have an account?{' '}
-        <button type="button" onClick={toggleMode} className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+        <button type="button" onClick={toggleMode} className="font-semibold text-blue-600 hover:underline dark:text-blue-400">
           Sign in
         </button>
       </p>
@@ -110,7 +110,7 @@ const AuthPage = () => {
     <div className="flex min-h-screen flex-col">
       <div className="flex items-center justify-between px-4 py-4">
         <div className="flex items-center gap-2 font-bold tracking-tight">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-sm text-white">{'<>'}</span>
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 text-sm text-white">{'<>'}</span>
           CodeSphere
         </div>
         <ThemeToggle />

@@ -65,7 +65,7 @@ const ManageTestCasesModal = ({ problemId, onClose }) => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
@@ -73,25 +73,25 @@ const ManageTestCasesModal = ({ problemId, onClose }) => {
         role="dialog"
         aria-modal="true"
         aria-label="Manage test cases"
-        className="flex max-h-[90vh] w-full max-w-3xl animate-fade-in flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900"
+        className="flex max-h-[90vh] w-full max-w-3xl animate-fade-in flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-zinc-900"
       >
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
+        <div className="flex shrink-0 items-center justify-between border-b border-zinc-200 px-6 py-4 dark:border-zinc-800">
           <div>
             <h2 className="text-lg font-semibold">Test cases</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
               {loading ? 'Loading…' : `${testCases.length} total · ${sampleCount} sample · ${testCases.length - sampleCount} hidden`}
             </p>
           </div>
           <button
             onClick={onClose}
             aria-label="Close"
-            className="rounded-lg p-1.5 text-xl leading-none text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+            className="rounded-lg p-1.5 text-xl leading-none text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
           >
             ×
           </button>
         </div>
 
-        <form onSubmit={onSubmit} className="shrink-0 border-b border-slate-200 px-6 py-4 dark:border-slate-800">
+        <form onSubmit={onSubmit} className="shrink-0 border-b border-zinc-200 px-6 py-4 dark:border-zinc-800">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Textarea
               label="Input"
@@ -124,11 +124,11 @@ const ManageTestCasesModal = ({ problemId, onClose }) => {
                 type="checkbox"
                 checked={formData.isSample}
                 onChange={onChange}
-                className="h-4 w-4 rounded border-slate-300 text-indigo-600 dark:border-slate-600 dark:bg-slate-800"
+                className="h-4 w-4 rounded border-zinc-300 text-blue-600 dark:border-zinc-600 dark:bg-zinc-800"
               />
               <span>
                 <span className="font-medium">Sample case</span>
-                <span className="ml-1.5 text-slate-500 dark:text-slate-400">visible to users on the problem page</span>
+                <span className="ml-1.5 text-zinc-500 dark:text-zinc-400">visible to users on the problem page</span>
               </span>
             </label>
             <Button type="submit" size="sm" loading={saving}>{saving ? 'Adding…' : 'Add test case'}</Button>
@@ -145,25 +145,25 @@ const ManageTestCasesModal = ({ problemId, onClose }) => {
           ) : (
             <ul className="space-y-2">
               {testCases.map((tc) => (
-                <li key={tc._id} className="flex items-start gap-4 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                <li key={tc._id} className="flex items-start gap-4 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
                   <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex items-center gap-2">
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                         tc.isSample
-                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
-                          : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                          ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-400 dark:ring-emerald-400/25'
+                          : 'bg-zinc-50 text-zinc-600 ring-1 ring-inset ring-zinc-500/20 dark:bg-zinc-500/10 dark:text-zinc-400 dark:ring-zinc-400/25'
                       }`}>
                         {tc.isSample ? 'Sample' : 'Hidden'}
                       </span>
                     </div>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <div>
-                        <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Input</p>
-                        <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg bg-slate-100 px-2.5 py-1.5 font-mono text-xs dark:bg-slate-800">{tc.input || '(empty)'}</pre>
+                        <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Input</p>
+                        <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg bg-zinc-100 px-2.5 py-1.5 font-mono text-xs dark:bg-zinc-800">{tc.input || '(empty)'}</pre>
                       </div>
                       <div>
-                        <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Expected output</p>
-                        <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg bg-slate-100 px-2.5 py-1.5 font-mono text-xs dark:bg-slate-800">{tc.expectedOutput}</pre>
+                        <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Expected output</p>
+                        <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg bg-zinc-100 px-2.5 py-1.5 font-mono text-xs dark:bg-zinc-800">{tc.expectedOutput}</pre>
                       </div>
                     </div>
                   </div>

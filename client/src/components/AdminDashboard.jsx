@@ -84,7 +84,7 @@ const AdminDashboard = () => {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Admin</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
             {loading ? 'Loading…' : `${problems.length} problem${problems.length === 1 ? '' : 's'}`}
           </p>
         </div>
@@ -105,9 +105,9 @@ const AdminDashboard = () => {
               <option value="Hard">Hard</option>
             </Select>
 
-            <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
+            <div className="border-t border-zinc-200 pt-4 dark:border-zinc-800">
               <h3 className="mb-1 text-sm font-semibold">Reference solutions</h3>
-              <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mb-3 text-xs text-zinc-500 dark:text-zinc-400">
                 Used to generate expected output for custom test cases. Never sent to users.
               </p>
               <div className="space-y-3">
@@ -161,7 +161,7 @@ const AdminDashboard = () => {
                   <h3 className="truncate text-base font-semibold">{problem.name}</h3>
                   <DifficultyBadge difficulty={problem.difficulty} />
                 </div>
-                <p className="mt-1.5 line-clamp-2 text-sm text-slate-500 dark:text-slate-400">{problem.statement}</p>
+                <p className="mt-1.5 line-clamp-2 text-sm text-zinc-500 dark:text-zinc-400">{problem.statement}</p>
               </div>
               <div className="flex shrink-0 flex-wrap gap-2">
                 <Link to={`/problems/${problem._id}/edit`}>

@@ -2,11 +2,11 @@ import React from 'react';
 import { useTheme } from './theme';
 
 const variants = {
-  primary: 'bg-indigo-600 text-white hover:bg-indigo-500 disabled:hover:bg-indigo-600',
-  secondary: 'bg-slate-200 text-slate-900 hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:hover:bg-slate-600',
+  primary: 'bg-blue-600 text-white hover:bg-blue-500 disabled:hover:bg-blue-600',
+  secondary: 'border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
   danger: 'bg-rose-600 text-white hover:bg-rose-500 disabled:hover:bg-rose-600',
   success: 'bg-emerald-600 text-white hover:bg-emerald-500 disabled:hover:bg-emerald-600',
-  ghost: 'text-slate-600 hover:bg-slate-200 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100',
+  ghost: 'text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100',
 };
 
 const sizes = {
@@ -35,7 +35,7 @@ export const Spinner = ({ className = 'h-4 w-4' }) => (
 
 export const Card = ({ className = '', children, ...rest }) => (
   <div
-    className={`rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 ${className}`}
+    className={`rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900 ${className}`}
     {...rest}
   >
     {children}
@@ -45,13 +45,13 @@ export const Card = ({ className = '', children, ...rest }) => (
 export const Input = ({ label, id, className = '', ...rest }) => (
   <div className={className}>
     {label && (
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
         {label}
       </label>
     )}
     <input
       id={id}
-      className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 placeholder-slate-400 transition-colors focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500"
+      className="w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 text-zinc-900 placeholder-zinc-400 transition-colors focus:border-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder-zinc-500"
       {...rest}
     />
   </div>
@@ -60,13 +60,13 @@ export const Input = ({ label, id, className = '', ...rest }) => (
 export const Textarea = ({ label, id, className = '', ...rest }) => (
   <div className={className}>
     {label && (
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
         {label}
       </label>
     )}
     <textarea
       id={id}
-      className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 placeholder-slate-400 transition-colors focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500"
+      className="w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 text-zinc-900 placeholder-zinc-400 transition-colors focus:border-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder-zinc-500"
       {...rest}
     />
   </div>
@@ -75,13 +75,13 @@ export const Textarea = ({ label, id, className = '', ...rest }) => (
 export const Select = ({ label, id, className = '', children, ...rest }) => (
   <div className={className}>
     {label && (
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
         {label}
       </label>
     )}
     <select
       id={id}
-      className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 transition-colors focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+      className="w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 text-zinc-900 transition-colors focus:border-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
       {...rest}
     >
       {children}
@@ -90,25 +90,25 @@ export const Select = ({ label, id, className = '', children, ...rest }) => (
 );
 
 const difficultyStyles = {
-  Easy: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400',
-  Medium: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400',
-  Hard: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400',
+  Easy: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-400 dark:ring-emerald-400/25',
+  Medium: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-400 dark:ring-amber-400/25',
+  Hard: 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-400 dark:ring-rose-400/25',
 };
 
 export const DifficultyBadge = ({ difficulty }) => (
-  <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${difficultyStyles[difficulty] || difficultyStyles.Easy}`}>
+  <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${difficultyStyles[difficulty] || difficultyStyles.Easy}`}>
     {difficulty}
   </span>
 );
 
 export const Skeleton = ({ className = '' }) => (
-  <div className={`animate-pulse rounded bg-slate-200 dark:bg-slate-800 ${className}`} />
+  <div className={`animate-pulse rounded bg-zinc-200 dark:bg-zinc-800 ${className}`} />
 );
 
 export const EmptyState = ({ title, description, action }) => (
   <div className="flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
-    <p className="text-base font-semibold text-slate-900 dark:text-slate-100">{title}</p>
-    {description && <p className="max-w-sm text-sm text-slate-500 dark:text-slate-400">{description}</p>}
+    <p className="text-base font-semibold text-zinc-900 dark:text-zinc-100">{title}</p>
+    {description && <p className="max-w-sm text-sm text-zinc-500 dark:text-zinc-400">{description}</p>}
     {action && <div className="mt-3">{action}</div>}
   </div>
 );
@@ -122,7 +122,7 @@ export const ThemeToggle = () => {
       onClick={toggleTheme}
       aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
       title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-      className="rounded-lg p-2 text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+      className="rounded-lg p-2 text-zinc-600 transition-colors hover:bg-zinc-200 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
     >
       {isDark ? (
         <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">

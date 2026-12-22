@@ -27,13 +27,13 @@ const normalizeOutput = (text = '') =>
 
 const Pane = ({ label, children, tone = 'neutral' }) => {
     const tones = {
-        neutral: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
+        neutral: 'bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200',
         correct: 'bg-emerald-50 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200',
         wrong: 'bg-rose-50 text-rose-900 dark:bg-rose-500/10 dark:text-rose-200',
     };
     return (
         <div className="mt-2">
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</p>
+            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">{label}</p>
             <pre className={`overflow-x-auto whitespace-pre-wrap rounded-lg px-3 py-2 font-mono text-xs ${tones[tone]}`}>{children}</pre>
         </div>
     );
@@ -180,10 +180,10 @@ const ProblemPage = () => {
 
     return (
         <div className={`flex h-screen flex-col ${isResizing ? 'select-none' : ''}`}>
-            <header className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 px-4 dark:border-slate-800">
+            <header className="flex h-14 shrink-0 items-center gap-3 border-b border-zinc-200 px-4 dark:border-zinc-800">
                 <Link
                     to="/problems"
-                    className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                    className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                 >
                     <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
                     <span className="hidden sm:inline">Problems</span>
@@ -199,7 +199,7 @@ const ProblemPage = () => {
                         value={language}
                         onChange={(e) => setLanguage(e.target.value)}
                         aria-label="Language"
-                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium dark:border-slate-700 dark:bg-slate-800"
+                        className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-sm font-medium dark:border-zinc-700 dark:bg-zinc-800"
                     >
                         {Object.entries(LANGUAGE_LABELS).map(([value, label]) => (
                             <option key={value} value={value}>{label}</option>
@@ -216,12 +216,12 @@ const ProblemPage = () => {
             </header>
 
             <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-                <section className="w-full overflow-y-auto border-b border-slate-200 p-6 dark:border-slate-800 md:w-2/5 md:border-b-0 md:border-r">
+                <section className="w-full overflow-y-auto border-b border-zinc-200 p-6 dark:border-zinc-800 md:w-2/5 md:border-b-0 md:border-r">
                     {!problem ? (
                         loadFailed ? (
-                            <p className="text-sm text-slate-500 dark:text-slate-400">
+                            <p className="text-sm text-zinc-500 dark:text-zinc-400">
                                 This problem could not be loaded.{' '}
-                                <Link to="/problems" className="font-medium text-indigo-600 hover:underline dark:text-indigo-400">Back to problems</Link>
+                                <Link to="/problems" className="font-medium text-blue-600 hover:underline dark:text-blue-400">Back to problems</Link>
                             </p>
                         ) : (
                             <div className="space-y-3">
@@ -233,21 +233,21 @@ const ProblemPage = () => {
                             </div>
                         )
                     ) : (
-                        <article className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                        <article className="whitespace-pre-wrap text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
                             {problem.statement}
                         </article>
                     )}
                 </section>
 
                 <section ref={resizableContainerRef} className="flex min-h-0 w-full flex-col md:w-3/5">
-                    <div className="min-h-0 overflow-auto bg-slate-900 dark:bg-slate-900" style={{ height: `${topPaneHeight}%` }}>
+                    <div className="min-h-0 overflow-auto bg-zinc-900 dark:bg-zinc-900" style={{ height: `${topPaneHeight}%` }}>
                         <Editor
                             value={code}
                             onValueChange={setCode}
                             highlight={(source) => highlight(source, prismLanguages[language] || prismLanguages.cpp, language)}
                             padding={16}
                             textareaClassName="focus:outline-none"
-                            className="min-h-full font-mono text-slate-100 caret-white"
+                            className="min-h-full font-mono text-zinc-100 caret-white"
                             style={{ fontFamily: '"Fira Code", "Fira Mono", ui-monospace, monospace', fontSize: 13.5 }}
                         />
                     </div>
@@ -256,17 +256,17 @@ const ProblemPage = () => {
                         onMouseDown={handleMouseDown}
                         role="separator"
                         aria-orientation="horizontal"
-                        className="group h-1.5 shrink-0 cursor-row-resize bg-slate-200 transition-colors hover:bg-indigo-500 dark:bg-slate-800"
+                        className="group h-1.5 shrink-0 cursor-row-resize bg-zinc-200 transition-colors hover:bg-blue-500 dark:bg-zinc-800"
                     />
 
                     <div className="min-h-0 flex-1 overflow-y-auto p-4" style={{ height: `${100 - topPaneHeight}%` }}>
-                        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
                             Test cases
                         </h2>
 
                         <div className="mb-5 space-y-3">
                             {displayedTestCases.length === 0 && (
-                                <p className="text-sm text-slate-500 dark:text-slate-400">No sample test cases for this problem.</p>
+                                <p className="text-sm text-zinc-500 dark:text-zinc-400">No sample test cases for this problem.</p>
                             )}
                             {displayedTestCases.map((tc, index) => {
                                 const result = runResults[tc._id];
@@ -277,8 +277,8 @@ const ProblemPage = () => {
                                         key={tc._id}
                                         className={`rounded-xl border p-3.5 ${
                                             tc.isCustom
-                                                ? 'border-indigo-300 bg-indigo-50/50 dark:border-indigo-500/40 dark:bg-indigo-500/5'
-                                                : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'
+                                                ? 'border-blue-300 bg-blue-50/50 dark:border-blue-500/40 dark:bg-blue-500/5'
+                                                : 'border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900'
                                         }`}
                                     >
                                         <div className="flex items-center justify-between gap-2">
@@ -286,12 +286,12 @@ const ProblemPage = () => {
                                                 {tc.isCustom ? `Custom case #${index + 1 - sampleCount}` : `Sample case #${index + 1}`}
                                             </h3>
                                             {result && (
-                                                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                                                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                                                     !result.success
-                                                        ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400'
+                                                        ? 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-400 dark:ring-rose-400/25'
                                                         : isCorrect
-                                                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
-                                                            : 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400'
+                                                            ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-400 dark:ring-emerald-400/25'
+                                                            : 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-400 dark:ring-rose-400/25'
                                                 }`}>
                                                     {!result.success ? 'Error' : isCorrect ? 'Correct' : 'Wrong answer'}
                                                 </span>
@@ -313,9 +313,9 @@ const ProblemPage = () => {
                             })}
                         </div>
 
-                        <div className="rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+                        <div className="rounded-xl border border-zinc-200 p-3.5 dark:border-zinc-800">
                             <h3 className="text-sm font-semibold">Custom input</h3>
-                            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
                                 The reference solution generates the expected output for you.
                             </p>
                             <textarea
@@ -323,7 +323,7 @@ const ProblemPage = () => {
                                 onChange={(e) => setCustomInput(e.target.value)}
                                 placeholder="Enter your own input…"
                                 rows="3"
-                                className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-900 placeholder-slate-400 focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500"
+                                className="mt-2 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-900 placeholder-zinc-400 focus:border-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder-zinc-500"
                             />
                             <Button
                                 variant="secondary"
@@ -342,12 +342,12 @@ const ProblemPage = () => {
 
             {isModalOpen && submissionResult && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4 backdrop-blur-sm"
                     onClick={() => setIsModalOpen(false)}
                 >
                     <div
                         onClick={(e) => e.stopPropagation()}
-                        className="w-full max-w-md animate-fade-in overflow-hidden rounded-2xl bg-white text-center shadow-2xl dark:bg-slate-900"
+                        className="w-full max-w-md animate-fade-in overflow-hidden rounded-2xl bg-white text-center shadow-2xl dark:bg-zinc-900"
                     >
                         <div className={`h-1.5 ${submissionResult.verdict === 'Successful' ? 'bg-emerald-500' : 'bg-rose-500'}`} />
                         <div className="p-8">
@@ -365,7 +365,7 @@ const ProblemPage = () => {
                             }`}>
                                 {submissionResult.verdict}
                             </h2>
-                            <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600 dark:text-slate-400">{submissionResult.message}</p>
+                            <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-600 dark:text-zinc-400">{submissionResult.message}</p>
                             <Button variant="secondary" className="mt-6 w-full" onClick={() => setIsModalOpen(false)}>Close</Button>
                         </div>
                     </div>
@@ -373,7 +373,7 @@ const ProblemPage = () => {
             )}
 
             {busy && (
-                <div className="pointer-events-none fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-lg dark:bg-slate-100 dark:text-slate-900">
+                <div className="pointer-events-none fixed bottom-4 left-1/2 z-40 flex -tranzinc-x-1/2 items-center gap-2 rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900">
                     <Spinner />
                     {isRunning ? 'Running your code…' : 'Judging your submission…'}
                 </div>

@@ -72,7 +72,7 @@ const EditProblemPage = () => {
         <Layout>
             <Link
                 to="/admin"
-                className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-zinc-600 transition-colors hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
             >
                 <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
                 Back to admin
@@ -98,9 +98,9 @@ const EditProblemPage = () => {
                                 <option value="Hard">Hard</option>
                             </Select>
 
-                            <div className="border-t border-slate-200 pt-5 dark:border-slate-800">
+                            <div className="border-t border-zinc-200 pt-5 dark:border-zinc-800">
                                 <h2 className="mb-1 text-sm font-semibold">Reference solutions</h2>
-                                <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+                                <p className="mb-3 text-xs text-zinc-500 dark:text-zinc-400">
                                     Used to generate expected output for custom test cases. Never sent to users.
                                 </p>
                                 <div className="space-y-4">

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { BrowserRouter as Router, Route, Routes, Navigate } from 'react-router-dom';
-import api from './api';
+import api, { onSlowRequest } from './api';
 import { ToastProvider } from './toast';
 import { Spinner } from './ui';
 import { UserContext } from './user';
@@ -9,6 +9,25 @@ import AdminDashboard from './components/AdminDashboard';
 import ProblemListPage from './components/ProblemListPage';
 import ProblemPage from './components/ProblemPage';
 import EditProblemPage from './components/EditProblemPage';
+
+// Free hosting spins both services down after a quiet period, so the first
+// request of a visit can hang for up to a minute. Without this the page just
+// shows a spinner and reads as broken, on every page rather than only the one
+// that submits code.
+const WakingBanner = () => {
+  const [isSlow, setIsSlow] = useState(false);
+  useEffect(() => onSlowRequest(setIsSlow), []);
+  if (!isSlow) return null;
+  return (
+    <div
+      role="status"
+      className="fixed inset-x-0 top-0 z-[60] flex animate-fade-in items-center justify-center gap-2.5 bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-md"
+    >
+      <Spinner />
+      <span>Waking the server up. Free hosting sleeps when idle, so this first request can take up to a minute.</span>
+    </div>
+  );
+};
 
 // Sends a signed-in user to the right home page for their role.
 const HomeRedirect = ({ userRole }) => {
@@ -41,6 +60,12 @@ const App = () => {
     checkUserRole();
   }, [token]);
 
+  // Start both services waking the moment the app loads, not when the user
+  // reaches a problem: by then they are about to submit and cannot wait.
+  useEffect(() => {
+    api.get('/warmup').catch(() => {});
+  }, []);
+
   const signOut = useCallback(() => {
     localStorage.removeItem('token');
     window.location.assign('/');
@@ -49,18 +74,16 @@ const App = () => {
   const isAdmin = Boolean(token) && userRole === 'admin';
   const user = useMemo(() => ({ userRole, isAdmin, signOut }), [userRole, isAdmin, signOut]);
 
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center gap-3 text-slate-500 dark:text-slate-400">
-        <Spinner className="h-5 w-5" />
-        <span className="text-sm font-medium">Loading…</span>
-      </div>
-    );
-  }
-
   return (
     <ToastProvider>
       <UserContext.Provider value={user}>
+        <WakingBanner />
+        {loading ? (
+          <div className="flex min-h-screen items-center justify-center gap-3 text-zinc-500 dark:text-zinc-400">
+            <Spinner className="h-5 w-5" />
+            <span className="text-sm font-medium">Loading…</span>
+          </div>
+        ) : (
         <Router>
           <Routes>
             <Route path="/" element={!token ? <AuthPage /> : <HomeRedirect userRole={userRole} />} />
@@ -71,6 +94,7 @@ const App = () => {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Router>
+        )}
       </UserContext.Provider>
     </ToastProvider>
   );

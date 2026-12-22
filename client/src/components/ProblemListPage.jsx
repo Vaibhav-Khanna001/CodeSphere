@@ -48,13 +48,13 @@ const ProblemListPage = () => {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Problems</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
             {loading ? 'Loading…' : `${problems.length} problem${problems.length === 1 ? '' : 's'} available`}
           </p>
         </div>
 
         <div className="relative w-full sm:w-72">
-          <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -tranzinc-y-1/2 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" />
           </svg>
           <input
@@ -63,7 +63,7 @@ const ProblemListPage = () => {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search problems…"
             aria-label="Search problems"
-            className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 transition-colors focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-500"
+            className="w-full rounded-lg border border-zinc-300 bg-white py-2 pl-9 pr-3 text-sm text-zinc-900 placeholder-zinc-400 transition-colors focus:border-blue-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder-zinc-500"
           />
         </div>
       </div>
@@ -76,12 +76,12 @@ const ProblemListPage = () => {
             onClick={() => setDifficulty(level)}
             className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
               difficulty === level
-                ? 'bg-indigo-600 text-white'
-                : 'bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                ? 'bg-blue-600 text-white'
+                : 'bg-zinc-200 text-zinc-700 hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
             }`}
           >
             {level}
-            <span className={`ml-1.5 text-xs ${difficulty === level ? 'text-indigo-200' : 'text-slate-500 dark:text-slate-500'}`}>
+            <span className={`ml-1.5 text-xs ${difficulty === level ? 'text-blue-200' : 'text-zinc-500 dark:text-zinc-500'}`}>
               {counts[level] ?? 0}
             </span>
           </button>
@@ -123,7 +123,7 @@ const ProblemListPage = () => {
         <div className="space-y-3">
           {visible.map((problem) => (
             <Link key={problem._id} to={`/problem/${problem._id}`} className="block animate-fade-in">
-              <Card className="p-5 transition-colors hover:border-indigo-400 hover:bg-slate-50 dark:hover:border-indigo-500/60 dark:hover:bg-slate-800/60">
+              <Card className="p-5 transition-colors hover:border-blue-400 hover:bg-zinc-50 dark:hover:border-blue-500/60 dark:hover:bg-zinc-800/60">
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2.5">
@@ -132,11 +132,11 @@ const ProblemListPage = () => {
                     </div>
                     {/* Only the opening line: the full statement collapses its
                         newlines here and reads as one run-on paragraph. */}
-                    <p className="mt-1.5 line-clamp-2 text-sm text-slate-500 dark:text-slate-400">
+                    <p className="mt-1.5 line-clamp-2 text-sm text-zinc-500 dark:text-zinc-400">
                       {problem.statement.split('\n')[0]}
                     </p>
                   </div>
-                  <svg className="mt-1 h-5 w-5 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <svg className="mt-1 h-5 w-5 shrink-0 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M9 18l6-6-6-6" />
                   </svg>
                 </div>

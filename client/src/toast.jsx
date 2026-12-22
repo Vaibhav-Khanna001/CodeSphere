@@ -6,7 +6,7 @@ const DURATION_MS = 4000;
 const styles = {
   success: 'border-emerald-500/40 bg-emerald-50 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200',
   error: 'border-rose-500/40 bg-rose-50 text-rose-900 dark:bg-rose-500/10 dark:text-rose-200',
-  info: 'border-slate-300 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100',
+  info: 'border-zinc-300 bg-white text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100',
 };
 
 const icons = { success: '✓', error: '!', info: 'i' };

@@ -5,8 +5,46 @@ export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000')
 
 const api = axios.create({ baseURL: API_URL });
 
+// Free hosting spins idle services down, so the first request after a quiet
+// period waits out a cold start of up to a minute. A request still pending this
+// long is almost certainly a wake-up rather than a slow network, and the user
+// needs telling: without it the page looks hung.
+const SLOW_REQUEST_MS = 3000;
+
+let inFlight = 0;
+let slowTimer = null;
+let isSlow = false;
+const slowListeners = new Set();
+
+// Only announce changes: without this, every fast request notifies `false` and
+// the banner is told to hide when it was never shown.
+const notifySlow = (value) => {
+  if (value === isSlow) return;
+  isSlow = value;
+  slowListeners.forEach((listener) => listener(value));
+};
+
+/**
+ * Calls listener(true) once any request has been pending for SLOW_REQUEST_MS,
+ * then listener(false) when every request has settled.
+ * Returns an unsubscribe function.
+ */
+export const onSlowRequest = (listener) => {
+  slowListeners.add(listener);
+  return () => slowListeners.delete(listener);
+};
+
+const requestSettled = () => {
+  if (--inFlight > 0) return;
+  clearTimeout(slowTimer);
+  notifySlow(false);
+};
+
 // Attach the stored JWT to every request.
 api.interceptors.request.use((config) => {
+  if (++inFlight === 1) {
+    slowTimer = setTimeout(() => notifySlow(true), SLOW_REQUEST_MS);
+  }
   const token = localStorage.getItem('token');
   if (token) {
     config.headers['x-auth-token'] = token;
@@ -16,8 +54,12 @@ api.interceptors.request.use((config) => {
 
 // If the session has expired or the token is invalid, sign the user out.
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    requestSettled();
+    return response;
+  },
   (error) => {
+    requestSettled();
     if (error.response && error.response.status === 401 && localStorage.getItem('token')) {
       localStorage.removeItem('token');
       window.location.assign('/');

@@ -11,8 +11,8 @@ const NavLink = ({ to, children }) => {
       to={to}
       className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
         active
-          ? 'bg-slate-200 text-slate-900 dark:bg-slate-800 dark:text-slate-100'
-          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-200'
+          ? 'bg-zinc-200 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100'
+          : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-zinc-200'
       }`}
     >
       {children}
@@ -26,10 +26,10 @@ const Layout = ({ children, wide = false }) => {
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-slate-50/80 backdrop-blur dark:border-slate-800 dark:bg-slate-950/80">
+      <header className="sticky top-0 z-30 border-b border-zinc-200 bg-zinc-50/80 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/80">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4">
           <Link to="/" className="mr-2 flex items-center gap-2 font-bold tracking-tight">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-sm text-white">{'<>'}</span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 text-sm text-white">{'<>'}</span>
             <span className="hidden sm:inline">CodeSphere</span>
           </Link>
 
