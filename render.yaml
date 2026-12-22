@@ -1,0 +1,70 @@
+# Render Blueprint. Deploy with: New > Blueprint, then point Render at this repo.
+#
+# Two values are deliberately not stored here and Render will prompt for them on
+# the first deploy (marked `sync: false` below):
+#   - MONGO_URI            a credential, which does not belong in the repository
+#   - COMPILER_SERVICE_URL depends on the compiler's generated URL
+#   - VITE_API_URL         depends on the backend's generated URL
+services:
+
+  # 1. The code-execution microservice.
+  # Docker is required, not optional: this service needs g++, python3 and the JDK
+  # from its Dockerfile, none of which exist in Render's native Node runtime.
+  - type: web
+    name: codesphere-compiler
+    runtime: docker
+    rootDir: compiler
+    # The free plan gives 512 MB, but the Ubuntu + build-essential + JDK image
+    # needs more than that and Java submissions will fail on it. Change to
+    # `starter` before relying on Java.
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      # Render generates this once; the backend below reads the same value, so
+      # the two can never drift out of sync.
+      - key: RUN_TOKEN
+        generateValue: true
+
+  # 2. The API.
+  - type: web
+    name: codesphere-server
+    runtime: docker
+    rootDir: server
+    plan: free
+    healthCheckPath: /
+    envVars:
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: RUN_TOKEN
+        fromService:
+          type: web
+          name: codesphere-compiler
+          envVarKey: RUN_TOKEN
+      # Must be the compiler's URL with /run on the end, e.g.
+      # https://codesphere-compiler.onrender.com/run
+      - key: COMPILER_SERVICE_URL
+        sync: false
+
+  # 3. The React client, served as static files.
+  # A static site skips client/Dockerfile and nginx entirely; the rewrite rule
+  # below does what client/nginx.conf does locally.
+  - type: web
+    name: codesphere-client
+    runtime: static
+    rootDir: client
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    # Without this, reloading on a route like /problems/123 returns 404 because
+    # no such file exists on disk; React Router needs index.html to be served.
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      # The backend's base URL with scheme and no trailing /api, e.g.
+      # https://codesphere-server.onrender.com
+      # Baked in at build time, so changing it needs a redeploy, not a restart.
+      - key: VITE_API_URL
+        sync: false
