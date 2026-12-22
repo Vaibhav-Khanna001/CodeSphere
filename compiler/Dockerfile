@@ -7,7 +7,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 # Step 3: Update package lists and install necessary tools
 # We install curl first, which is needed to download the Node.js setup script.
 RUN apt-get update && \
-    apt-get install -y curl build-essential python3 default-jdk && \
+    apt-get install -y curl build-essential python3 default-jdk tini && \
     apt-get clean
 
 # --- FIX: Install a modern version of Node.js ---
@@ -36,5 +36,12 @@ USER runner
 # Step 9: Expose the port the compiler service runs on
 EXPOSE 5001
 
-# Step 10: Define the command to run the application
+# Step 10: Run under tini as PID 1. A killed submission reparents its surviving
+# children to PID 1, and node only reaps the children it spawned itself, so
+# without an init they pile up as zombies that hold slots against the process
+# limit and eventually make every compile fail with "Resource temporarily
+# unavailable". tini reaps them.
+ENTRYPOINT [ "/usr/bin/tini", "--" ]
+
+# Step 11: Define the command to run the application
 CMD [ "node", "index.js" ]
