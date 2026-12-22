@@ -34,6 +34,13 @@ const ProblemPage = () => {
         setCode(boilerplates[language]);
     }, [language]);
 
+    // Wake the backend and the compiler while the user is still reading the
+    // problem, so a host that spins idle services down has them running before
+    // the first Run or Submit. Best effort: a failure here changes nothing.
+    useEffect(() => {
+        api.get('/warmup').catch(() => {});
+    }, []);
+
     useEffect(() => {
         const fetchProblem = async () => {
             try {

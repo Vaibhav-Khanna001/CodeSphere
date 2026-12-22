@@ -36,6 +36,11 @@ app.use(express.json({ limit: '1mb' }));
 const jobsRoot = path.join(__dirname, 'jobs');
 fs.mkdirSync(jobsRoot, { recursive: true });
 
+// Deliberately unauthenticated: it runs no code and returns nothing about the
+// host, so it is safe to expose, and the backend uses it to wake this service
+// from an idle spin-down before a submission arrives.
+app.get('/health', (req, res) => res.json({ ok: true }));
+
 app.post('/run', requireToken, async (req, res) => {
     const { language = 'cpp', code, input } = req.body;
 

@@ -14,10 +14,25 @@ const runCode = async ({ language, code, input = '' }) => {
     return response.data.output;
 };
 
+/**
+ * Wakes the compiler service without running anything, so a host that spins idle
+ * services down has started it by the time a submission arrives. Best effort:
+ * the request itself triggers the wake, so the reply is never needed.
+ */
+const warmCompiler = () =>
+    axios
+        .get(COMPILER_SERVICE_URL.replace(/\/run$/, '/health'), { timeout: 10000 })
+        .catch(() => {});
+
 /** Extracts a readable message and HTTP status from a failed compiler request. */
 const describeCompilerError = (err) => {
     if (err.response) {
         const data = err.response.data;
+        // A rejected RUN_TOKEN is our misconfiguration, not the user's session
+        // expiring. Forwarding 401 would make the client sign the user out.
+        if (err.response.status === 401 || err.response.status === 403) {
+            return { status: 502, message: 'Compiler service rejected this server\'s credentials' };
+        }
         return {
             status: err.response.status,
             message: (data && (data.error || data.msg)) || 'Error from compiler service',
@@ -35,4 +50,4 @@ const normalizeOutput = (text = '') =>
         .join('\n')
         .trim();
 
-module.exports = { runCode, describeCompilerError, normalizeOutput };
+module.exports = { runCode, warmCompiler, describeCompilerError, normalizeOutput };

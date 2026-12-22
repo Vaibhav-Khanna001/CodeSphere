@@ -23,6 +23,15 @@ app.use(express.json({ limit: '1mb' }));
 
 // Define Routes
 app.get('/', (req, res) => res.send('Backend Working'));
+
+// Reaching this route has already woken this service; pinging the compiler wakes
+// that one too, so both are up by the time the user submits. Returns immediately
+// because the caller does not need the result, and stays unauthenticated so it
+// cannot log anyone out: it exposes neither the compiler's URL nor its token.
+app.get('/api/warmup', (req, res) => {
+    require('./utils/compiler').warmCompiler();
+    res.json({ ok: true });
+});
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/problems', require('./routes/problems'));
 app.use('/api/users', require('./routes/users'));
