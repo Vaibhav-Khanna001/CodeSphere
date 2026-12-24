@@ -23,4 +23,3 @@ export const useTheme = () => {
 
   return { theme, toggleTheme };
 };
-const unused = 1;
