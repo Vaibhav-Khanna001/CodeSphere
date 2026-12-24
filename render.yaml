@@ -12,6 +12,8 @@ services:
   # from its Dockerfile, none of which exist in Render's native Node runtime.
   - type: web
     name: codesphere-compiler
+    # Production deploys from prod; master is the integration branch.
+    branch: prod
     runtime: docker
     rootDir: compiler
     # The free plan gives 512 MB, but the Ubuntu + build-essential + JDK image
@@ -28,6 +30,8 @@ services:
   # 2. The API.
   - type: web
     name: codesphere-server
+    # Production deploys from prod; master is the integration branch.
+    branch: prod
     runtime: docker
     rootDir: server
     plan: free
@@ -52,6 +56,8 @@ services:
   # below does what client/nginx.conf does locally.
   - type: web
     name: codesphere-client
+    # Production deploys from prod; master is the integration branch.
+    branch: prod
     runtime: static
     rootDir: client
     buildCommand: npm install && npm run build
