@@ -41,6 +41,8 @@ services:
     # Builds the image from the 'compiler' directory.
     build: ./compiler
     container_name: online-judge-compiler
+    # Submitted code is bounded by this, not by an rlimit: see compiler/runProcess.js.
+    mem_limit: 512m
     # Must match the backend's RUN_TOKEN; the service refuses every request without it.
     environment:
       - RUN_TOKEN=${RUN_TOKEN:?Set RUN_TOKEN in .env}

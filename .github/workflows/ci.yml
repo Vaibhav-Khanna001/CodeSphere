@@ -21,3 +21,35 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+  # The compiler executes untrusted code, and its sandbox relies on prlimit,
+  # process groups, a non-root user and tini - none of which work on macOS. A
+  # Linux runner with Docker is the only place this can be checked automatically.
+  compiler:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the image
+        uses: docker/build-push-action@v6
+        with:
+          context: compiler
+          load: true
+          tags: codesphere-compiler:ci
+          # Ubuntu + build-essential + the JDK take minutes to install; without
+          # a cache every run pays that again.
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start the service
+        # Not a secret: this token belongs to a container that lives for the
+        # length of this job and is never reachable from outside the runner.
+        run: docker run -d --name compiler --memory=512m -p 5001:5001 -e RUN_TOKEN=ci-token codesphere-compiler:ci
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run submissions through it
+        run: node .github/scripts/compiler-smoke.mjs
+        env:
+          RUN_TOKEN: ci-token
+      - name: Container logs
+        if: always()
+        run: docker logs compiler

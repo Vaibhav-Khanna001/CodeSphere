@@ -3,21 +3,24 @@ const { spawn, spawnSync } = require('child_process');
 const DEFAULT_TIMEOUT_MS = Number(process.env.EXECUTION_TIMEOUT_MS) || 5000;
 const MAX_OUTPUT_BYTES = 1024 * 1024; // 1 MB
 
-// Caps on the submitted program: 64 processes stops fork bombs, and the address
-// space ceiling stops absurd allocations. The ceiling has to be generous because
-// the JVM *reserves* far more virtual memory than it uses: javac needs more than
-// 1 GB just to allocate metaspace and dies with "Could not allocate metaspace"
-// below roughly 2 GB, so this leaves headroom for larger instances too.
-// shortcut: --as caps virtual, not resident, memory, so the container's own RAM
-// limit is still what enforces real usage; move to cgroups if that is not enough.
-const LIMIT_ARGS = ['--nproc=64', '--as=4294967296', '--'];
+// Caps the submitted program at 64 processes, which stops fork bombs.
+//
+// There is deliberately no --as (address space) cap. The JVM reserves virtual
+// memory in proportion to the RAM it can see, so any fixed ceiling either kills
+// javac on a large machine or is too high to mean anything on a small one: the
+// same limit passed in a 512 MB container and failed on an unconstrained one.
+// Memory is capped by the container instead, which bounds real usage rather
+// than reservations and is the mechanism cgroups exist for. Run this image with
+// a memory limit (docker-compose and the CI job both set one); on Render the
+// instance plan provides it.
+const LIMIT_ARGS = ['--nproc=64', '--'];
 
 // prlimit is Linux-only, so it is absent when running this service directly on
 // macOS for development. The Docker image is Linux, so the deployed service
 // always has it; warn loudly rather than dropping the limits unnoticed.
 const HAS_PRLIMIT = spawnSync('prlimit', ['--version']).error === undefined;
 if (!HAS_PRLIMIT) {
-    console.warn('WARNING: prlimit not found. Submitted code runs WITHOUT process or memory limits. Development only - never deploy like this.');
+    console.warn('WARNING: prlimit not found. Submitted code runs WITHOUT a process limit. Development only - never deploy like this.');
 }
 
 /**
