@@ -14,11 +14,12 @@ services:
     name: codesphere-compiler
     # Production deploys from prod; master is the integration branch.
     branch: prod
+    # Deploy only once GitHub Actions has passed on the commit.
+    autoDeployTrigger: checksPass
     runtime: docker
     rootDir: compiler
-    # The free plan gives 512 MB, but the Ubuntu + build-essential + JDK image
-    # needs more than that and Java submissions will fail on it. Change to
-    # `starter` before relying on Java.
+    # CI runs this image with the same 512 MB the free plan gives, and C++, Python
+    # and Java all pass.
     plan: free
     healthCheckPath: /health
     envVars:
@@ -32,6 +33,8 @@ services:
     name: codesphere-server
     # Production deploys from prod; master is the integration branch.
     branch: prod
+    # Deploy only once GitHub Actions has passed on the commit.
+    autoDeployTrigger: checksPass
     runtime: docker
     rootDir: server
     plan: free
@@ -58,6 +61,8 @@ services:
     name: codesphere-client
     # Production deploys from prod; master is the integration branch.
     branch: prod
+    # Deploy only once GitHub Actions has passed on the commit.
+    autoDeployTrigger: checksPass
     runtime: static
     rootDir: client
     buildCommand: npm install && npm run build
