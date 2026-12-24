@@ -373,7 +373,7 @@ const ProblemPage = () => {
             )}
 
             {busy && (
-                <div className="pointer-events-none fixed bottom-4 left-1/2 z-40 flex -tranzinc-x-1/2 items-center gap-2 rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900">
+                <div className="pointer-events-none fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900">
                     <Spinner />
                     {isRunning ? 'Running your code…' : 'Judging your submission…'}
                 </div>
