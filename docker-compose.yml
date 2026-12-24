@@ -16,6 +16,7 @@ services:
       - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in .env}
       - RUN_TOKEN=${RUN_TOKEN:?Set RUN_TOKEN in .env}
       - COMPILER_SERVICE_URL=http://compiler:5001/run
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
     # This ensures the compiler service is started before the backend starts.
     depends_on:
       - compiler

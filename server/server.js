@@ -38,5 +38,6 @@ app.use('/api/users', require('./routes/users'));
 app.use('/api/testcases', require('./routes/testcases'));
 app.use('/api/run', require('./routes/run'));
 app.use('/api/submit', require('./routes/submit'));
+app.use('/api/hint', require('./routes/hint'));
 
 app.listen(PORT, () => console.log(`Server started on port ${PORT}`));
