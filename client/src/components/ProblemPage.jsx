@@ -53,6 +53,7 @@ const ProblemPage = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submissionResult, setSubmissionResult] = useState(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [isGettingHint, setIsGettingHint] = useState(false);
     const [topPaneHeight, setTopPaneHeight] = useState(65);
     const [isResizing, setIsResizing] = useState(false);
     const resizableContainerRef = useRef(null);
@@ -144,13 +145,28 @@ const ProblemPage = () => {
                 code,
                 problemId: id,
             });
-            setSubmissionResult(response.data);
+            // Only judged code can be explained, not a request that never got there.
+            setSubmissionResult({ ...response.data, canHint: response.data.verdict !== 'Successful' });
             setIsModalOpen(true);
         } catch (error) {
             setSubmissionResult({ verdict: 'Error', message: getErrorMessage(error) });
             setIsModalOpen(true);
         } finally {
             setIsSubmitting(false);
+        }
+    };
+
+    const handleGetHint = async () => {
+        const failed = submissionResult;
+        setIsGettingHint(true);
+        try {
+            const { data } = await api.post('/hint', { language, code, problemId: id, result: failed.message });
+            // Dropped if the user has already submitted again: it explains the old code.
+            setSubmissionResult((current) => (current === failed ? { ...failed, hint: data } : current));
+        } catch (error) {
+            toast.error(getErrorMessage(error, 'Could not get a hint'));
+        } finally {
+            setIsGettingHint(false);
         }
     };
 
@@ -366,7 +382,30 @@ const ProblemPage = () => {
                                 {submissionResult.verdict}
                             </h2>
                             <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-600 dark:text-zinc-400">{submissionResult.message}</p>
-                            <Button variant="secondary" className="mt-6 w-full" onClick={() => setIsModalOpen(false)}>Close</Button>
+                            {submissionResult.hint && (
+                                <dl aria-live="polite" className="mt-6 space-y-3 rounded-lg border border-zinc-200 bg-zinc-50 p-4 text-left text-sm text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300">
+                                    <div>
+                                        <dt className="font-semibold text-zinc-900 dark:text-zinc-100">Cause</dt>
+                                        <dd className="mt-0.5">{submissionResult.hint.cause}</dd>
+                                    </div>
+                                    <div>
+                                        <dt className="font-semibold text-zinc-900 dark:text-zinc-100">Hint</dt>
+                                        <dd className="mt-0.5">{submissionResult.hint.hint}</dd>
+                                    </div>
+                                    <p className="text-xs text-zinc-500">AI-generated, so it can be wrong.</p>
+                                </dl>
+                            )}
+                            <div className="mt-6 space-y-3">
+                                {submissionResult.canHint && !submissionResult.hint && (
+                                    <div>
+                                        <Button className="w-full" loading={isGettingHint} onClick={handleGetHint}>
+                                            {isGettingHint ? 'Thinking…' : 'Get a hint'}
+                                        </Button>
+                                        <p className="mt-2 text-xs text-zinc-500">Sends your code to Google Gemini.</p>
+                                    </div>
+                                )}
+                                <Button variant="secondary" className="w-full" onClick={() => setIsModalOpen(false)}>Close</Button>
+                            </div>
                         </div>
                     </div>
                 </div>
