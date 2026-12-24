@@ -39,10 +39,13 @@ jobs:
           # a cache every run pays that again.
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      # 2 GB, not 512 MB: g++ and javac need room, and the cgroup has to hold
+      # their page cache too. At 512 MB on an x86-64 runner g++ exceeded its
+      # compile timeout and javac died. Production must be sized to match.
       - name: Start the service
         # Not a secret: this token belongs to a container that lives for the
         # length of this job and is never reachable from outside the runner.
-        run: docker run -d --name compiler --memory=512m -p 5001:5001 -e RUN_TOKEN=ci-token codesphere-compiler:ci
+        run: docker run -d --name compiler --memory=2g -p 5001:5001 -e RUN_TOKEN=ci-token codesphere-compiler:ci
       - uses: actions/setup-node@v4
         with:
           node-version: 22

@@ -69,7 +69,9 @@ check('an infinite loop is stopped', !timed.ok, JSON.stringify(timed));
 // Memory is bounded by the container, not by an rlimit, so this only passes
 // when the image is run with a memory limit (--memory / mem_limit). Allocating
 // without touching the pages proves nothing: untouched pages cost no RAM.
-const greedy = await submit('py', 'c = []\nfor i in range(200):\n    c.append(bytes([1]) * 10_000_000)\nprint(len(c))');
+// 10 GB in 10 MB steps: larger than any limit this service would sensibly
+// run under, so the check does not quietly pass when the limit is raised.
+const greedy = await submit('py', 'c = []\nfor i in range(1000):\n    c.append(bytes([1]) * 10_000_000)\nprint(len(c))');
 check('a program that exhausts memory is killed', !greedy.ok, 'run the container with a memory limit');
 check('the service survives it', (await fetch(`${BASE}/health`)).ok);
 const next = await submit('py', 'print(6*7)');
