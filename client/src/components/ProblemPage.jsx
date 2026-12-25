@@ -392,7 +392,7 @@ const ProblemPage = () => {
                                         <dt className="font-semibold text-zinc-900 dark:text-zinc-100">Hint</dt>
                                         <dd className="mt-0.5">{submissionResult.hint.hint}</dd>
                                     </div>
-                                    <p className="text-xs text-zinc-500">AI-generated, so it can be wrong.</p>
+                                    <p className="text-xs text-zinc-500">AI-generated</p>
                                 </dl>
                             )}
                             <div className="mt-6 space-y-3">
