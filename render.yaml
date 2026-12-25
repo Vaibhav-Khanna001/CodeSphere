@@ -53,6 +53,9 @@ services:
       # https://codesphere-compiler.onrender.com/run
       - key: COMPILER_SERVICE_URL
         sync: false
+      # Optional: AI hints on failed submissions stay off without it.
+      - key: GEMINI_API_KEY
+        sync: false
 
   # 3. The React client, served as static files.
   # A static site skips client/Dockerfile and nginx entirely; the rewrite rule

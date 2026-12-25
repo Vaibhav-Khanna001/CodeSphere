@@ -14,6 +14,8 @@ module.exports = {
     JWT_SECRET: process.env.JWT_SECRET,
     RUN_TOKEN: process.env.RUN_TOKEN,
     JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
+    // Optional: without it, hints are switched off and everything else works.
+    GEMINI_API_KEY: process.env.GEMINI_API_KEY,
     PORT: process.env.PORT || 5000,
     COMPILER_SERVICE_URL: process.env.COMPILER_SERVICE_URL || 'http://localhost:5001/run',
 };
