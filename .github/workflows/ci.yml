@@ -22,7 +22,7 @@ jobs:
       - run: npm run lint
       - run: npm run build
   # The compiler executes untrusted code, and its sandbox relies on prlimit,
-  # process groups, a non-root user and tini - none of which work on macOS. A
+  # process groups, separate users and tini - none of which work on macOS. A
   # Linux runner with Docker is the only place this can be checked automatically.
   compiler:
     runs-on: ubuntu-latest

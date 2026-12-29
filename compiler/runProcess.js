@@ -3,7 +3,8 @@ const { spawn, spawnSync } = require('child_process');
 const DEFAULT_TIMEOUT_MS = Number(process.env.EXECUTION_TIMEOUT_MS) || 5000;
 const MAX_OUTPUT_BYTES = 1024 * 1024; // 1 MB
 
-// Caps the submitted program at 64 processes, which stops fork bombs.
+// Caps the submitted program at 64 processes, which stops fork bombs. The kernel
+// counts per user, and each submission has its own, so they do not share the cap.
 //
 // There is deliberately no --as (address space) cap. The JVM reserves virtual
 // memory in proportion to the RAM it can see, so any fixed ceiling either kills
@@ -23,17 +24,40 @@ if (!HAS_PRLIMIT) {
     console.warn('WARNING: prlimit not found. Submitted code runs WITHOUT a process limit. Development only - never deploy like this.');
 }
 
+// Kills everything a submission's user still runs, which the process group misses
+// once a program calls setsid. Only the effective user is the submission's: that is
+// enough to kill its processes, while they cannot kill this one first.
+const KILL_ALL = `import os, sys
+uid = int(sys.argv[1])
+os.setresuid(uid + 10000, uid, uid + 10000)
+try: os.kill(-1, 9)
+except ProcessLookupError: pass`;
+
+const killUser = (uid, done) => {
+    const killer = spawn('python3', ['-I', '-S', '-c', KILL_ALL, String(uid)], { stdio: ['ignore', 'ignore', 'inherit'] });
+    killer.on('error', (err) => { console.error('Clean-up failed:', err.message); done(); });
+    killer.on('close', done);
+};
+
 /**
  * Runs a command, feeds it `input` on stdin and resolves with its stdout.
  * Rejects with a string message on a non-zero exit, a timeout or excessive output.
+ * `uid` is the user the command runs as; see index.js.
  */
-const runProcess = (command, args, { input = '', cwd, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) =>
+const runProcess = (command, args, { input = '', cwd, uid, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) =>
     new Promise((resolve, reject) => {
-        // detached makes the child its own process group leader, so the kill below
-        // can take its whole tree.
+        const options = {
+            cwd,
+            // Makes the child its own process group leader, so the kill below can
+            // take its whole tree.
+            detached: true,
+            // Never this service's own environment: it holds RUN_TOKEN.
+            env: { PATH: process.env.PATH, HOME: cwd, TMPDIR: cwd },
+            ...(uid && { uid, gid: uid }),
+        };
         const child = HAS_PRLIMIT
-            ? spawn('prlimit', [...LIMIT_ARGS, command, ...args], { cwd, detached: true })
-            : spawn(command, args, { cwd, detached: true });
+            ? spawn('prlimit', [...LIMIT_ARGS, command, ...args], options)
+            : spawn(command, args, options);
 
         let stdout = '';
         let stderr = '';
@@ -55,7 +79,9 @@ const runProcess = (command, args, { input = '', cwd, timeoutMs = DEFAULT_TIMEOU
             settled = true;
             clearTimeout(timer);
             killTree();
-            fn(value);
+            // Wait for it: the next step of this submission runs as the same user.
+            if (uid) killUser(uid, () => fn(value));
+            else fn(value);
         };
 
         const timer = setTimeout(() => {

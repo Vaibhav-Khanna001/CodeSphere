@@ -5,16 +5,16 @@ const COMPILE_TIMEOUT_MS = 20000;
 
 // The source is saved as Main.java in its own job directory, so `public class Main`
 // compiles and concurrent submissions never overwrite each other's Main.class.
-const executeJava = async (jobDir, input) => {
+const executeJava = async (jobDir, input, uid) => {
     const sourcePath = path.join(jobDir, 'Main.java');
 
     try {
-        await runProcess('javac', ['-d', jobDir, sourcePath], { timeoutMs: COMPILE_TIMEOUT_MS });
+        await runProcess('javac', ['-d', jobDir, sourcePath], { cwd: jobDir, uid, timeoutMs: COMPILE_TIMEOUT_MS });
     } catch (stderr) {
         throw `Compilation Error:\n${String(stderr).split(jobDir + path.sep).join("")}`;
     }
 
-    return runProcess('java', ['-cp', jobDir, 'Main'], { input, cwd: jobDir });
+    return runProcess('java', ['-cp', jobDir, 'Main'], { input, cwd: jobDir, uid });
 };
 
 module.exports = { executeJava, sourceFile: 'Main.java' };
