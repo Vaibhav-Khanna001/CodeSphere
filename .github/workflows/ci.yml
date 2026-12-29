@@ -21,6 +21,20 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+  server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm test
   # The compiler executes untrusted code, and its sandbox relies on prlimit,
   # process groups, separate users and tini - none of which work on macOS. A
   # Linux runner with Docker is the only place this can be checked automatically.
