@@ -6,7 +6,9 @@ A full-stack online judge where users solve coding problems in C++, Python or Ja
 
 ## 🚀 Live Demo
 
-> Coming Soon
+**[codesphere-client.onrender.com](https://codesphere-client.onrender.com)**: register, open a problem and submit.
+
+It runs on Render's free plan, which puts idle services to sleep, so the first request can take a minute or so.
 
 ---
 
@@ -19,6 +21,7 @@ A full-stack online judge where users solve coding problems in C++, Python or Ja
   - `Successful`: all test cases passed.
   - `Failed`: wrong answer, with the test case number.
   - `Error`: compilation error, runtime error, time limit exceeded or output limit exceeded, with the message.
+- 💡 **AI hints**: a failed submission can ask Google Gemini for the likely cause and a hint. The model gets the problem, the sample test cases, the code and the judge's result, but never the hidden test cases or the reference solution. Limited to 10 an hour per user.
 - 🔐 **Authentication**: registration and login with hashed passwords (bcrypt) and JWT sessions that expire. The client signs you out automatically when a token expires.
 - 🛠️ **Admin dashboard**: create, edit and delete problems, store a reference solution per language, and add or remove sample and hidden test cases.
 - 🐳 **Dockerised**: the client, API and compiler each run in their own container.
@@ -55,7 +58,8 @@ The backend never runs user code itself. It sends the code and input to the comp
 | Frontend | React 19, React Router, Vite, Tailwind CSS, Axios, react-simple-code-editor + Prism.js |
 | Backend | Node.js, Express 5, MongoDB + Mongoose, JSON Web Tokens, bcryptjs, express-validator |
 | Compiler service | Node.js, Express; GCC (`g++ -O2`), Python 3, OpenJDK |
-| DevOps | Docker, Docker Compose, Nginx |
+| AI hints | Google Gemini API |
+| DevOps | Docker, Docker Compose, Nginx, GitHub Actions, Render |
 
 ---
 
@@ -63,6 +67,10 @@ The backend never runs user code itself. It sends the code and input to the comp
 
 ```
 CodeSphere/
+├── .github/
+│   ├── workflows/ci.yml         # Runs on every push to master and prod
+│   └── scripts/compiler-smoke.mjs  # Runs and attacks the sandbox in CI
+│
 ├── client/                      # React frontend
 │   ├── src/
 │   │   ├── api.js               # Shared Axios client (base URL, auth header, 401 handling)
@@ -76,21 +84,24 @@ CodeSphere/
 │   ├── config.js                # Loads and validates environment variables
 │   ├── middleware/auth.js       # JWT auth and admin guard
 │   ├── models/                  # User, Problem, TestCase
-│   ├── routes/                  # auth, users, problems, testcases, run, submit
-│   ├── utils/compiler.js        # Compiler-service client and output normalisation
+│   ├── routes/                  # auth, users, problems, testcases, run, submit, hint
+│   ├── utils/                   # Compiler-service client and Gemini client
+│   ├── scripts/seedProblems.js  # Adds 15 problems with test cases and solutions
+│   ├── test/                    # Tests for the hint endpoint
 │   ├── server.js
 │   ├── Dockerfile
 │   └── .env.example
 │
 ├── compiler/                    # Code-execution microservice
-│   ├── index.js                 # POST /run
-│   ├── runProcess.js            # Spawns a process with time and output limits
+│   ├── index.js                 # POST /run, the waiting line and one user per submission
+│   ├── runProcess.js            # Runs one program with its limits, then cleans up after it
 │   ├── executeCpp.js
 │   ├── executePy.js
 │   ├── executeJava.js
 │   └── Dockerfile
 │
 ├── docker-compose.yml           # Orchestrates all three services
+├── render.yaml                  # Render deployment
 └── .env.example                 # Variables read by docker-compose.yml
 ```
 
@@ -101,8 +112,8 @@ CodeSphere/
 ### Prerequisites
 
 - [Docker](https://www.docker.com/products/docker-desktop) with Docker Compose, **or** for local development:
-- [Node.js](https://nodejs.org/) 18+
-- `g++`, `python3` and a JDK (`javac`, `java`) on your `PATH`, which the compiler service needs
+- [Node.js](https://nodejs.org/) 22.12+
+- Docker for the compiler service, or, on macOS, `g++`, `python3` and a JDK (`javac`, `java`) on your `PATH`
 - A MongoDB database, for example a free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster
 
 ---
@@ -124,8 +135,10 @@ cp .env.example .env
 ```env
 MONGO_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/codesphere
 JWT_SECRET=replace-with-a-long-random-string
+RUN_TOKEN=replace-with-another-long-random-string
+GEMINI_API_KEY=
 ```
-Compose refuses to start if `MONGO_URI` or `JWT_SECRET` is missing.
+Compose refuses to start if `MONGO_URI`, `JWT_SECRET` or `RUN_TOKEN` is missing. `GEMINI_API_KEY` is optional: without it, hints are off and everything else works.
 
 **3. Build and start all services**
 ```bash
@@ -137,7 +150,17 @@ docker compose up -d --build
 http://localhost:5173
 ```
 
-**5. Stop all services**
+**5. Add some problems** (optional, needs Node.js)
+
+A new database is empty. This adds 15 problems with test cases and reference solutions:
+```bash
+cd server
+cp .env.example .env    # then set the same values as in the root .env
+npm install
+npm run seed
+```
+
+**6. Stop all services**
 ```bash
 docker compose down
 ```
@@ -153,17 +176,27 @@ Start each service in its own terminal.
 **1. Backend** (port 5000)
 ```bash
 cd server
-cp .env.example .env    # then set MONGO_URI and JWT_SECRET
+cp .env.example .env    # then set MONGO_URI, JWT_SECRET and RUN_TOKEN
 npm install
 npm start
 ```
 
 **2. Compiler service** (port 5001)
+
+In Docker, with the full sandbox:
+```bash
+docker build -t codesphere-compiler compiler
+docker run --rm --memory=512m -p 127.0.0.1:5001:5001 -e RUN_TOKEN=<same value as the backend> codesphere-compiler
+```
+
+On macOS it also runs directly, for development only:
 ```bash
 cd compiler
+cp .env.example .env    # then set the same RUN_TOKEN as the backend
 npm install
 npm start
 ```
+> ⚠️ Run this way there is **no sandbox**: submitted code runs as your own user. On Linux the service refuses to start unless it is root, so use Docker there.
 
 **3. Frontend** (port 5173)
 ```bash
@@ -195,6 +228,8 @@ Sign out and back in. Admins are sent to the dashboard at `/admin`.
 |---|---|---|
 | `MONGO_URI` | Yes | MongoDB connection string |
 | `JWT_SECRET` | Yes | Secret used to sign JWTs |
+| `RUN_TOKEN` | Yes | Secret shared by the backend and the compiler service |
+| `GEMINI_API_KEY` | No | Turns on AI hints |
 | `VITE_API_URL` | No | Backend URL used by the browser (default `http://localhost:5000`) |
 
 ### Server (`server/.env`)
@@ -203,9 +238,11 @@ Sign out and back in. Admins are sent to the dashboard at `/admin`.
 |---|---|---|---|
 | `MONGO_URI` | Yes | – | MongoDB connection string |
 | `JWT_SECRET` | Yes | – | Secret used to sign JWTs |
+| `RUN_TOKEN` | Yes | – | Must match the compiler service's `RUN_TOKEN` |
 | `PORT` | No | `5000` | Port for the API server |
 | `JWT_EXPIRES_IN` | No | `7d` | Token lifetime (for example `1h` or `7d`) |
 | `COMPILER_SERVICE_URL` | No | `http://localhost:5001/run` | Compiler service endpoint |
+| `GEMINI_API_KEY` | No | – | Turns on AI hints |
 
 The server exits at startup with a clear message if a required variable is missing.
 
@@ -219,6 +256,7 @@ The server exits at startup with a clear message if a required variable is missi
 
 | Variable | Default | Description |
 |---|---|---|
+| `RUN_TOKEN` | – (required) | Every `/run` request must send it in the `x-run-token` header |
 | `PORT` | `5001` | Port for the compiler service |
 | `EXECUTION_TIMEOUT_MS` | `5000` | Time limit for running a program |
 | `PYTHON_BIN` | `python3` | Python interpreter to use |
@@ -231,7 +269,7 @@ The server exits at startup with a clear message if a required variable is missi
 |---|---|---|
 | `frontend` | 5173 | React client, served by Nginx |
 | `backend` | 5000 | Express API server |
-| `compiler` | 5001 | Code-execution microservice |
+| `compiler` | none, internal only | Code-execution microservice, limited to 512 MB of memory |
 
 ---
 
@@ -268,27 +306,65 @@ DELETE /api/testcases/:id          Delete a test case                      (admi
 POST   /api/run                    Run code on a given input               (auth)
 POST   /api/run/solution           Run the reference solution on custom input  (auth)
 POST   /api/submit                 Judge code against all test cases       (auth)
+POST   /api/hint                   Explain a failed submission             (auth, 10 an hour)
 ```
 
 ### Compiler Service (internal)
 ```
-POST   /run                        { language: "cpp" | "py" | "java", code, input } → { output }
+POST   /run                        { language: "cpp" | "py" | "java", code, input } → { output }   (x-run-token)
+GET    /health                     Health check
 ```
 
 ---
 
-## 🔒 Code Execution
+## 🔒 Running Untrusted Code
 
-The compiler service handles each run like this:
-- Each run gets its own temporary directory, which is deleted when the run finishes. Concurrent submissions never share files.
-- Only `cpp`, `py` and `java` are accepted. The language is never used to build a file path.
-- Programs are started without a shell, so code and input cannot inject shell commands.
-- A program is killed if it runs for more than **5 seconds** or writes more than **1 MB** of output. Compilation has its own limit: 15 s for C++, 20 s for Java.
-- Request bodies are limited to 1 MB.
+Submitted code can be anything, so the compiler service treats every run as hostile. All runs share one Docker container. Inside it:
 
-> ⚠️ **Limitation:** user code runs as a normal process inside the compiler container. There are no per-run memory, CPU or network limits. Before running untrusted code in production, add stronger isolation, for example a separate container per run with resource and network limits, gVisor, or nsjail.
+| Threat | What stops it |
+|---|---|
+| Reading the service's secrets, changing its files or stopping it | Each run gets a temporary user of its own, never root, and none of the service's environment variables |
+| Reading another submission | Each run gets its own directory, which only its user can open and which is deleted afterwards |
+| Endless loops | Killed after **5 seconds**; compiling has its own limit of 15 s for C++ and 20 s for Java |
+| Fork bombs | At most 64 processes per run |
+| Endless output | Killed after **1 MB** |
+| Using up the memory | The container is limited to 512 MB |
+| Leaving a hidden program running | When a run ends, every process its user still owns is killed |
+| A burst of submissions | 4 run at a time and the rest wait their turn |
+| Shell or path injection | Programs start without a shell, and only `cpp`, `py` and `java` are accepted |
+| Calling the service directly | Every run needs the shared `RUN_TOKEN` |
+
+On every push, CI runs hostile programs against the real container to check most of these, including the users, time, memory, processes, clean-up and waiting line.
+
+**Known limits:** submitted code can use the network, and all runs share the container's memory, so one that uses too much can make others fail. A public service at scale would need stronger isolation, such as gVisor or a container per run.
 
 In Java submissions, the class with the `main` method must be named `Main`.
+
+---
+
+## 📊 Load Tests
+
+Measured on a laptop, with the compiler container limited to 4 CPUs and 512 MB:
+
+| Test (median times) | Before | After |
+|---|---|---|
+| 100 full submissions at the same moment, C++, Python and Java | none judged, the container ran out of memory | all 100 judged correctly in under 40 s, by running 4 at a time |
+| Opening a problem, 100 requests at once, about 20,000 test cases | 98 ms | 25 ms, with an index on the test cases' problem |
+
+With only the 15 included problems, the index makes no measurable difference.
+
+---
+
+## 🔁 CI/CD
+
+GitHub Actions runs on every push to `master` and `prod`, and on pull requests:
+- **client**: lint and build
+- **server**: unit tests for the hint endpoint
+- **compiler**: builds the image, runs C++, Python and Java programs, then attacks the sandbox and sends 100 submissions at once
+
+`master` is the working branch. Merging into `prod` deploys all three services to Render, once CI has passed.
+
+Run the server tests locally with `npm test` in `server/`.
 
 ---
 
@@ -312,4 +388,4 @@ In Java submissions, the class with the `main` method must be named `Main`.
 
 ## 📄 License
 
-This project is licensed under the MIT License.
+Released under the [MIT License](LICENSE).
