@@ -2,7 +2,7 @@
  * Smoke test for the compiler service, run against a container in CI.
  *
  * It checks the things that cannot be checked on a developer's machine: the
- * sandbox depends on prlimit, process groups, a non-root user and tini reaping
+ * sandbox depends on prlimit, process groups, separate users and tini reaping
  * orphans, none of which exist or behave the same outside Linux. Both
  * production breakages so far were invisible locally for exactly that reason.
  */
@@ -62,6 +62,36 @@ for (const [language, code] of Object.entries(programs)) {
     check(`${language} produces 5`, String(r.output).trim() === '5', JSON.stringify(r.output ?? r.error));
 }
 
+console.log('\nisolation');
+const uids = [await submit('py', 'import os; print(os.getuid())'), await submit('py', 'import os; print(os.getuid())')];
+check('submissions never run as root', uids.every((r) => r.ok && Number(r.output) > 0), JSON.stringify(uids));
+check('each submission has its own user', uids[0].output !== uids[1].output, JSON.stringify(uids));
+
+const env = await submit('py', 'import os; print(dict(os.environ))');
+check('the token is not in the environment', env.ok && !env.output.includes(TOKEN), env.error);
+
+// Reads what it can of every process, this service included.
+const proc = await submit('py', `import glob
+read = b""
+for name in glob.glob("/proc/[0-9]*/environ"):
+    try: read += open(name, "rb").read()
+    except OSError: pass
+print("PATH=" in read.decode(errors="replace"), read.decode(errors="replace"))`);
+check('the token cannot be read from /proc', proc.ok && proc.output.startsWith('True') && !proc.output.includes(TOKEN), proc.error);
+const include = await submit('cpp', '#include "/proc/1/environ"\nint main(){}');
+check('the token cannot be read while compiling', !include.ok && !include.error.includes(TOKEN), JSON.stringify(include));
+
+const jobs = await submit('py', 'import os\ntry: print(os.listdir("/app/jobs"))\nexcept PermissionError: print("denied")');
+check('other submissions are not visible', String(jobs.output).trim() === 'denied', JSON.stringify(jobs));
+const write = await submit('py', 'try: open("/app/index.js", "a"); print("opened")\nexcept PermissionError: print("denied")');
+check('the service cannot be changed', String(write.output).trim() === 'denied', JSON.stringify(write));
+await submit('py', `import os
+for pid in filter(str.isdigit, os.listdir("/proc")):
+    if int(pid) != os.getpid():
+        try: os.kill(int(pid), 9)
+        except OSError: pass`).catch(() => {});
+check('the service cannot be stopped', (await fetch(`${BASE}/health`).catch(() => ({}))).ok === true);
+
 console.log('\nlimits');
 const timed = await submit('py', 'while True: pass');
 check('an infinite loop is stopped', !timed.ok, JSON.stringify(timed));
@@ -83,6 +113,29 @@ check('later submissions still work', next.ok && String(next.output).trim() === 
 await submit('py', 'import os\nwhile True: os.fork()').catch(() => {});
 const after = await submit('cpp', programs.cpp, '2 3\n');
 check('a fork bomb does not break later compiles', after.ok && String(after.output).trim() === '5', after.error);
+
+// setsid moves a program out of the process group that is killed when a run ends,
+// so it needs a clean-up of its own. The last program also fights that clean-up.
+const leftovers = {
+    'closes its output': 'for fd in range(3): os.close(fd)\n    time.sleep(300)',
+    'keeps its output open': 'time.sleep(300)',
+    'kills everything it can': `while True:
+        try: os.kill(-1, 9)
+        except OSError: pass`,
+};
+for (const [name, code] of Object.entries(leftovers)) {
+    await submit('py', `import os, time\nif os.fork() == 0:\n    os.setsid()\n    ${code}`);
+    // Submissions use the users from 60000 up, and only this one is running now.
+    const left = await submit('py', `import os, time
+time.sleep(1)
+left = []
+for pid in filter(str.isdigit, os.listdir("/proc")):
+    try: uid = os.stat("/proc/" + pid).st_uid
+    except OSError: continue
+    if uid >= 60000 and uid != os.getuid(): left.append(uid)
+print(left)`);
+    check(`nothing is left of a program that ${name}`, String(left.output).trim() === '[]', JSON.stringify(left));
+}
 
 console.log(failures.length ? `\n${failures.length} check(s) failed` : '\nall checks passed');
 process.exit(failures.length ? 1 : 0);

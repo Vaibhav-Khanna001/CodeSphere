@@ -28,14 +28,9 @@ RUN npm install
 # Step 7: Copy the rest of the microservice's source code
 COPY . .
 
-# Step 8: Drop root. Submitted code runs as this user, which owns only /app
-# (where index.js creates the per-job directories) and nothing else in the image.
-# The UID is deliberately unusual. The process cap in runProcess.js is counted per
-# UID across the whole host, not per container, so sharing a common UID such as
-# 1001 (which GitHub's runners use) lets unrelated processes use up the allowance
-# and every g++ and javac then fails to start.
-RUN useradd --create-home --uid 52741 runner && chown -R runner:runner /app
-USER runner
+# Step 8: Stay root on purpose. The service needs it to run each submission as a
+# separate, unprivileged user (see index.js); submitted code itself never runs as
+# root, and /app is not writable for it.
 
 # Step 9: Expose the port the compiler service runs on
 EXPOSE 5001
