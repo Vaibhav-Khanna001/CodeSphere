@@ -328,7 +328,7 @@ Submitted code can be anything, so the compiler service treats every run as host
 | Endless loops | Killed after **5 seconds**; compiling has its own limit of 15 s for C++ and 20 s for Java |
 | Fork bombs | At most 64 processes per run |
 | Endless output | Killed after **1 MB** |
-| Using up the memory | The container is limited to 512 MB |
+| Using up the memory | Each C++ or Python process gets at most 256 MB and the container 512 MB; when that runs out, submitted code is killed before the service |
 | Leaving a hidden program running | When a run ends, every process its user still owns is killed |
 | A burst of submissions | 4 run at a time and the rest wait their turn |
 | Shell or path injection | Programs start without a shell, and only `cpp`, `py` and `java` are accepted |
@@ -336,7 +336,7 @@ Submitted code can be anything, so the compiler service treats every run as host
 
 On every push, CI runs hostile programs against the real container to check most of these, including the users, time, memory, processes, clean-up and waiting line.
 
-**Known limits:** submitted code can use the network, and all runs share the container's memory, so one that uses too much can make others fail. A public service at scale would need stronger isolation, such as gVisor or a container per run.
+**Known limits:** submitted code can use the network, and all runs share the container's memory, so a group of processes that uses too much can make other runs fail. Code written specifically to defeat the memory protection can still crash the service, which Docker or Render then restarts. A public service at scale would need stronger isolation, such as gVisor or a container per run.
 
 In Java submissions, the class with the `main` method must be named `Main`.
 

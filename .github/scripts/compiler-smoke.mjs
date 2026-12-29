@@ -96,14 +96,18 @@ console.log('\nlimits');
 const timed = await submit('py', 'while True: pass');
 check('an infinite loop is stopped', !timed.ok, JSON.stringify(timed));
 
-// Memory is bounded by the container, not by an rlimit, so this only passes
-// when the image is run with a memory limit (--memory / mem_limit). Allocating
-// without touching the pages proves nothing: untouched pages cost no RAM.
-// 10 GB in 10 MB steps: larger than any limit this service would sensibly
-// run under, so the check does not quietly pass when the limit is raised.
-const greedy = await submit('py', 'c = []\nfor i in range(1000):\n    c.append(bytes([1]) * 10_000_000)\nprint(len(c))');
-check('a program that exhausts memory is killed', !greedy.ok, 'run the container with a memory limit');
-check('the service survives it', (await fetch(`${BASE}/health`)).ok);
+// Allocating without touching the pages proves nothing: untouched pages cost no
+// RAM. 10 GB in 10 MB steps is more than any limit this service would run under.
+// A dropped connection means the service itself was killed; the check below reports that.
+const greedy = await submit('py', 'c = []\nfor i in range(1000):\n    c.append(bytes([1]) * 10_000_000)\nprint(len(c))').catch(() => ({}));
+check('a program that wants too much memory is stopped', greedy.ok === false, JSON.stringify(greedy));
+check('the service survives it', (await fetch(`${BASE}/health`).catch(() => ({}))).ok === true);
+// Needs a container memory limit (--memory / mem_limit).
+// Regression: the kernel kills the largest process, and 32 small ones sharing the
+// memory are each smaller than the service, so it used to be the one that died.
+const swarm = await submit('py', 'import os\nfor i in range(5): os.fork()\nc = []\nwhile True: c.append(bytes([1]) * 1_000_000)').catch(() => null);
+check('the service survives many small programs using up the memory', swarm !== null && (await fetch(`${BASE}/health`).catch(() => ({}))).ok === true);
+if (failures.length) { console.log('\nstopping: the service may be down'); process.exit(1); }
 const next = await submit('py', 'print(6*7)');
 check('later submissions still work', next.ok && String(next.output).trim() === '42', next.error);
 

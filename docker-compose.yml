@@ -44,6 +44,8 @@ services:
     container_name: online-judge-compiler
     # Submitted code is bounded by this, not by an rlimit: see compiler/runProcess.js.
     mem_limit: 512m
+    # A program written to defeat the memory limits can still get this service killed.
+    restart: unless-stopped
     # Must match the backend's RUN_TOKEN; the service refuses every request without it.
     environment:
       - RUN_TOKEN=${RUN_TOKEN:?Set RUN_TOKEN in .env}
