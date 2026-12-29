@@ -39,6 +39,27 @@ if (!IS_ROOT) {
 let jobCount = 0;
 const nextUid = () => 60000 + (jobCount++ % 5000);
 
+// Submissions beyond this wait their turn. Starting them all at once runs the
+// container out of memory; four compiles fit in 512 MB.
+// shortcut: the line has no maximum length, add one if anything but our own
+// backend, which gives up after 60 seconds, ever calls this service.
+const MAX_RUNNING = 4;
+let running = 0;
+const waiting = [];
+const takeSlot = () => {
+    if (running < MAX_RUNNING) {
+        running += 1;
+        return Promise.resolve();
+    }
+    return new Promise((resolve) => waiting.push(resolve));
+};
+// Hands the slot straight to the next in line, so nobody can slip in between.
+const freeSlot = () => {
+    const next = waiting.shift();
+    if (next) next();
+    else running -= 1;
+};
+
 const requireToken = (req, res, next) => {
     if (req.get('x-run-token') !== RUN_TOKEN) {
         return res.status(401).json({ success: false, error: 'Unauthorized' });
@@ -73,9 +94,11 @@ app.post('/run', requireToken, async (req, res) => {
     }
 
     const jobDir = path.join(jobsRoot, uuid());
-    fs.mkdirSync(jobDir);
+    await takeSlot();
 
     try {
+        if (req.socket.destroyed) return; // The caller gave up while waiting.
+        fs.mkdirSync(jobDir);
         fs.writeFileSync(path.join(jobDir, executor.sourceFile), code);
         const uid = IS_ROOT ? nextUid() : undefined;
         if (uid) fs.chownSync(jobDir, uid, uid);
@@ -88,6 +111,7 @@ app.post('/run', requireToken, async (req, res) => {
     } finally {
         // Remove the source file, compiled binaries and class files for this job.
         fs.rm(jobDir, { recursive: true, force: true }, () => {});
+        freeSlot();
     }
 });
 
