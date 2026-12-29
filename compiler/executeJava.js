@@ -9,12 +9,12 @@ const executeJava = async (jobDir, input, uid) => {
     const sourcePath = path.join(jobDir, 'Main.java');
 
     try {
-        await runProcess('javac', ['-d', jobDir, sourcePath], { cwd: jobDir, uid, timeoutMs: COMPILE_TIMEOUT_MS });
+        await runProcess('javac', ['-d', jobDir, sourcePath], { cwd: jobDir, uid, timeoutMs: COMPILE_TIMEOUT_MS, limitMemory: false });
     } catch (stderr) {
         throw `Compilation Error:\n${String(stderr).split(jobDir + path.sep).join("")}`;
     }
 
-    return runProcess('java', ['-cp', jobDir, 'Main'], { input, cwd: jobDir, uid });
+    return runProcess('java', ['-cp', jobDir, 'Main'], { input, cwd: jobDir, uid, limitMemory: false });
 };
 
 module.exports = { executeJava, sourceFile: 'Main.java' };

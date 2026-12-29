@@ -4,17 +4,20 @@ const DEFAULT_TIMEOUT_MS = Number(process.env.EXECUTION_TIMEOUT_MS) || 5000;
 const MAX_OUTPUT_BYTES = 1024 * 1024; // 1 MB
 
 // Caps the submitted program at 64 processes, which stops fork bombs. The kernel
-// counts per user, and each submission has its own, so they do not share the cap.
+// counts per user, and each run has its own, so they do not share the cap.
 //
-// There is deliberately no --as (address space) cap. The JVM reserves virtual
-// memory in proportion to the RAM it can see, so any fixed ceiling either kills
-// javac on a large machine or is too high to mean anything on a small one: the
-// same limit passed in a 512 MB container and failed on an unconstrained one.
-// Memory is capped by the container instead, which bounds real usage rather
-// than reservations and is the mechanism cgroups exist for. Run this image with
-// a memory limit (docker-compose and the CI job both set one); on Render the
-// instance plan provides it.
-const LIMIT_ARGS = ['--nproc=64', '--'];
+// choom marks submitted code to be killed first when the container runs out of
+// memory. Otherwise the kernel takes the largest process, which is this service
+// when many small ones share the memory.
+// shortcut: a program can undo its own mark, which only a container per run would
+// prevent; the service can then be killed and has to be restarted by its host.
+const LIMITER = ['choom', '-n', '1000', '--', 'prlimit', '--nproc=64'];
+
+// Caps each process at 256 MB, so that one alone cannot fill the container: right
+// after the kernel kills such a process its memory is still in use, and this
+// service is next in line. Not for Java, which sizes its heap from the memory it
+// can see: a fixed cap that works in a small container fails on a large machine.
+const MEMORY_LIMIT = `--data=${256 * 1024 * 1024}`;
 
 // prlimit is Linux-only, so it is absent when running this service directly on
 // macOS for development. The Docker image is Linux, so the deployed service
@@ -42,9 +45,9 @@ const killUser = (uid, done) => {
 /**
  * Runs a command, feeds it `input` on stdin and resolves with its stdout.
  * Rejects with a string message on a non-zero exit, a timeout or excessive output.
- * `uid` is the user the command runs as; see index.js.
+ * `uid` is the user the command runs as; see index.js. `limitMemory` is off for Java.
  */
-const runProcess = (command, args, { input = '', cwd, uid, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) =>
+const runProcess = (command, args, { input = '', cwd, uid, timeoutMs = DEFAULT_TIMEOUT_MS, limitMemory = true } = {}) =>
     new Promise((resolve, reject) => {
         const options = {
             cwd,
@@ -56,7 +59,7 @@ const runProcess = (command, args, { input = '', cwd, uid, timeoutMs = DEFAULT_T
             ...(uid && { uid, gid: uid }),
         };
         const child = HAS_PRLIMIT
-            ? spawn('prlimit', [...LIMIT_ARGS, command, ...args], options)
+            ? spawn(LIMITER[0], [...LIMITER.slice(1), ...(limitMemory ? [MEMORY_LIMIT] : []), '--', command, ...args], options)
             : spawn(command, args, options);
 
         let stdout = '';
