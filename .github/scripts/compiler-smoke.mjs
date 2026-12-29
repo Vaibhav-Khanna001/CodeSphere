@@ -137,5 +137,13 @@ print(left)`);
     check(`nothing is left of a program that ${name}`, String(left.output).trim() === '[]', JSON.stringify(left));
 }
 
+// Without a waiting line every program starts at once, and a burst takes the service down.
+const burst = await Promise.all(Array.from({ length: 100 }, (_, i) => {
+    const [language, code] = Object.entries(programs)[i % 3];
+    return submit(language, code, `${i} 1\n`)
+        .then((r) => r.ok && String(r.output).trim() === String(i + 1), () => false);
+}));
+check('100 submissions at the same moment are all judged', burst.every(Boolean), `${burst.filter(Boolean).length} of 100`);
+
 console.log(failures.length ? `\n${failures.length} check(s) failed` : '\nall checks passed');
 process.exit(failures.length ? 1 : 0);
